@@ -146,8 +146,6 @@ These did not exist in 1.1. See their pages if you need them:
 - [FocusedPanel](FocusedPanel.md): fixed-size panels that take input only
   while pointed at.
 - [Registry](Registry.md): a paged census of consumers and panels.
-- [SettingsMenu](SettingsMenu.md): open RPS UI's settings menu and add up to
-  eight pages of your own to it.
 
 ## 8. Check the result
 

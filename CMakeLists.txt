@@ -100,33 +100,6 @@ file(GLOB_RECURSE sources CONFIGURE_DEPENDS
   "${SOURCE_DIR}/*.cpp")
 source_group(TREE "${ROOT_DIR}" FILES ${headers} ${sources})
 
-# The settings menu (src/settings_menu): the Spawner, the Console and the pages other mods add.
-# It is its own library, once for the game and once for the desktop preview, which has no game.
-list(FILTER headers EXCLUDE REGEX "/src/settings_menu/")
-list(FILTER sources EXCLUDE REGEX "/src/settings_menu/")
-set(SETTINGS_MENU_SOURCES
-  src/settings_menu/ConfiguratorRuntime.cpp
-  src/settings_menu/ConsoleService.cpp
-  src/settings_menu/ConsoleTab.cpp
-  src/settings_menu/ExternalPages.cpp
-  src/settings_menu/MenuTheme.cpp
-  src/settings_menu/render/MenuPanel.cpp
-  src/settings_menu/OnScreenKeyboard.cpp
-  src/settings_menu/SpawnBrowser.cpp)
-foreach(target rpsui_settings_menu rpsui_settings_menu_preview)
-  add_library(${target} STATIC ${SETTINGS_MENU_SOURCES})
-  target_include_directories(${target} PUBLIC
-    "${SOURCE_DIR}/settings_menu" "${PUBLIC_INCLUDE_DIR}")
-  target_link_libraries(${target} PUBLIC rpsui_imgui spdlog::spdlog shell32.lib)
-  target_compile_features(${target} PUBLIC cxx_std_23)
-  target_compile_definitions(${target} PUBLIC UNICODE _UNICODE)
-  target_precompile_headers(${target} PRIVATE src/settings_menu/PCH.h)
-  target_compile_options(${target} PRIVATE /utf-8 /wd4715)
-endforeach()
-target_sources(rpsui_settings_menu PRIVATE src/settings_menu/render/FrameworkPanelRenderer.cpp)
-target_link_libraries(rpsui_settings_menu PUBLIC F4VRCommon::framework)
-target_compile_definitions(rpsui_settings_menu_preview PUBLIC RPSUI_SETTINGS_MENU_PREVIEW)
-
 configure_file(cmake/version.rc.in version.rc @ONLY)
 add_library(${PROJECT_NAME} SHARED
   ${headers}
@@ -142,7 +115,6 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 target_link_libraries(${PROJECT_NAME} PRIVATE
   F4VRCommon::framework
   rpsui_imgui
-  rpsui_settings_menu
   RPS::Settings
   Microsoft::DirectXTK
   spdlog::spdlog
@@ -187,21 +159,6 @@ if(POST_BUILD_COPY_PLUGIN)
   endforeach()
 endif()
 
-# RPSUISettingsPreview: the settings menu on the desktop, without the game (preview/). With
-# RPSUI_SETTINGS_PREVIEW_COPY_PATH set, the build also copies it there to open it from.
-set(RPSUI_SETTINGS_PREVIEW_COPY_PATH "" CACHE PATH
-  "Folder the settings menu preview is copied to after each build; empty for none.")
-add_executable(RPSUISettingsPreview WIN32 preview/SettingsMenuPreview.cpp)
-target_link_libraries(RPSUISettingsPreview PRIVATE rpsui_settings_menu_preview d3d11.lib dxgi.lib shell32.lib ole32.lib windowscodecs.lib)
-target_compile_definitions(RPSUISettingsPreview PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_compile_options(RPSUISettingsPreview PRIVATE /utf-8)
-if(NOT RPSUI_SETTINGS_PREVIEW_COPY_PATH STREQUAL "")
-  add_custom_command(TARGET RPSUISettingsPreview POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${RPSUI_SETTINGS_PREVIEW_COPY_PATH}"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:RPSUISettingsPreview>" "${RPSUI_SETTINGS_PREVIEW_COPY_PATH}/"
-    COMMENT "Settings menu preview in '${RPSUI_SETTINGS_PREVIEW_COPY_PATH}'")
-endif()
-add_dependencies(${PROJECT_NAME} RPSUISettingsPreview)
 option(RPS_UI_FRAMEWORK_BUILD_TESTS
   "Build deterministic framework contract tests." ON)
 if(RPS_UI_FRAMEWORK_BUILD_TESTS)
@@ -213,11 +170,11 @@ if(RPS_UI_FRAMEWORK_BUILD_TESTS)
   add_test(NAME RPSUIFramework.GraphicsStateCommit COMMAND RPSUIGraphicsStateCommitTests)
   # Exercise actual exported tables, registries and input subscriptions. The
   # test never installs native hooks; scene-depth demand is stubbed.
-  add_executable(RPSUIRegistryTests tests/RegistryTests.cpp src/FrameworkRuntime.cpp src/Api.cpp src/WorldDrawStore.cpp src/RequiredUpdates.cpp src/KeyboardCapture.cpp src/ModsConfigMenu.cpp src/render/PanelImGui.cpp src/UiSettings.cpp src/ThemeStore.cpp src/Haptics.cpp src/SettingsMenuHost.cpp)
+  add_executable(RPSUIRegistryTests tests/RegistryTests.cpp src/FrameworkRuntime.cpp src/Api.cpp src/WorldDrawStore.cpp src/RequiredUpdates.cpp src/KeyboardCapture.cpp src/ModsConfigMenu.cpp src/render/PanelImGui.cpp src/UiSettings.cpp src/ThemeStore.cpp src/Haptics.cpp)
   target_compile_features(RPSUIRegistryTests PRIVATE cxx_std_23)
   target_compile_definitions(RPSUIRegistryTests PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX NOMMNOSOUND)
   target_include_directories(RPSUIRegistryTests PRIVATE "${SOURCE_DIR}" "${PUBLIC_INCLUDE_DIR}")
-  target_link_libraries(RPSUIRegistryTests PRIVATE F4VRCommon::framework spdlog::spdlog rpsui_imgui RPS::Settings rpsui_settings_menu)
+  target_link_libraries(RPSUIRegistryTests PRIVATE F4VRCommon::framework spdlog::spdlog rpsui_imgui RPS::Settings)
   # No test calls OpenVR; defer its import so validation needs no game DLLs.
   target_link_libraries(RPSUIRegistryTests PRIVATE delayimp)
   target_link_options(RPSUIRegistryTests PRIVATE /DELAYLOAD:openvr_api.dll)
@@ -290,16 +247,6 @@ if(RPS_UI_FRAMEWORK_BUILD_TESTS)
   target_compile_options(RPSUIDiscoveryTests PRIVATE /UNDEBUG)
   target_include_directories(RPSUIDiscoveryTests PRIVATE "${SOURCE_DIR}" "${PUBLIC_INCLUDE_DIR}")
   add_test(NAME RPSUIFramework.Discovery COMMAND RPSUIDiscoveryTests)
-
-  # The settings menu's pure policies.
-  foreach(policy SpawnPluginIdentity PanelResizePolicy ConsoleLine ConsoleShortcuts)
-    add_executable(SettingsMenu${policy}Tests "${ROOT_DIR}/tests/settings_menu/${policy}Tests.cpp")
-    target_include_directories(SettingsMenu${policy}Tests PRIVATE "${SOURCE_DIR}/settings_menu")
-    target_compile_features(SettingsMenu${policy}Tests PRIVATE cxx_std_23)
-    target_compile_definitions(SettingsMenu${policy}Tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-    target_compile_options(SettingsMenu${policy}Tests PRIVATE /UNDEBUG /utf-8)
-    add_test(NAME SettingsMenu.${policy} COMMAND SettingsMenu${policy}Tests)
-  endforeach()
 
   find_program(PWSH_EXECUTABLE NAMES pwsh REQUIRED)
   add_test(NAME RPSUIFramework.SourceContracts

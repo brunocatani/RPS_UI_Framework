@@ -9,17 +9,15 @@ It works alongside [Mods Config FO4 VR](https://github.com/ArthurHub/F4VR-Mods-C
 while that menu is open, the controllers belong to it and RPS UI panels take no
 input until it closes.
 
-## Spawner and Console
+## Settings menu
 
-**Config** on RobCo PALM's wheel opens a menu with:
+RPS UI Framework no longer has a menu of its own. Every mod's settings are on that
+mod's own page in Mods Config FO4 VR. What else the menu had is now two mods, opened
+from the Quick Launch section of Mods Config FO4 VR's front page:
 
-- **Spawner**: add any item from your load order to your inventory.
-- **Console**: run console commands with the on-screen keyboard or a real one. Its
-  shortcut buttons are in `Mods_Config\RPS_UI_Framework\ConsoleCommands.ini`.
-- The pages other mods add: RobCo PALM's **Wheel items** and **Wheel settings**, and ROCK's tab with its setup wizard.
-
-Every mod's settings are on that mod's own page in Mods Config FO4 VR. RPS UI
-Framework no longer has a holotape or a plugin (`RPS_UI_Framework.esp`).
+- **VR Mod Explorer** was the Spawner.
+- **VR Advanced Console** was the Console. It copies your `ConsoleCommands.ini` from
+  `Mods_Config\RPS_UI_Framework` the first time.
 
 ## Settings and themes
 
@@ -57,4 +55,4 @@ Required dependency notices are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES
 
 ## Developer services
 
-The host publishes nine interfaces at major 2, discovered through `RPSUI_QueryInterfaceV1`; see [docs/api/](docs/api/Overview.md). Native controller input requires neither ROCK nor a skeleton provider. Consumers retain callback data until the appropriate safe unregister or input unsubscribe handshake succeeds.
+The host publishes eight interfaces at major 2, discovered through `RPSUI_QueryInterfaceV1`; see [docs/api/](docs/api/Overview.md). Native controller input requires neither ROCK nor a skeleton provider. Consumers retain callback data until the appropriate safe unregister or input unsubscribe handshake succeeds.

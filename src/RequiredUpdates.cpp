@@ -12,6 +12,9 @@ namespace rpsui::required_updates
     namespace
     {
         namespace caller_module = RPS::Runtime::CallerModule;
+
+        // SettingsMenu, at any major.
+        constexpr auto kRetiredSettingsMenu = static_cast<api::InterfaceId>(9);
     }
 
     void noteDiscoveryRefusal(const api::Result result, const api::InterfaceId id, const std::uint32_t requestedMajor,
@@ -34,7 +37,11 @@ namespace rpsui::required_updates
             return;
         try {
             const auto dll = caller_module::moduleNameForLog(callerAddress);
-            if (consumerOlder) {
+            if (id == kRetiredSettingsMenu) {
+                log::error("{} asked for RPS UI's settings menu (interface {} major {}), which RPS UI Framework no longer "
+                           "has: it opens no menu and adds no page to one until it is updated.",
+                    dll, static_cast<std::uint32_t>(id), requestedMajor);
+            } else if (consumerOlder) {
                 log::error("{} asked for interface {} major {}: it was built for an older RPS UI Framework and gets no "
                            "RPS UI features until it is updated.",
                     dll, static_cast<std::uint32_t>(id), requestedMajor);

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Update RPS UI Framework and RobCo PALM together: with RobCo PALM 2.0.2 or older the
+wheel keeps working, and its Config opens nothing.
+
+### Removed
+
+- **RPS UI's menu.** Its settings were already in Mods Config FO4 VR. The Spawner is
+  now its own mod, **VR Mod Explorer**, and the Console is **VR Advanced Console**. Both
+  open from the Quick Launch section of Mods Config FO4 VR's front page, and the console
+  copies the shortcut buttons you wrote the first time.
+- **For mod authors: the SettingsMenu interface.** A request for it is refused and logged
+  with the mod's name. Put your settings on a page of Mods Config FO4 VR.
+
 ## 2.0.2
 
 ### Added
