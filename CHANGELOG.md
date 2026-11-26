@@ -8,7 +8,7 @@ wheel keeps working, and its Config opens nothing.
 ### Added
 
 - **For mod authors: Framework 2.1.** `getOpeningPose` gives a panel the place Mods
-  Config FO4 VR opens its menu at, its distance, height, tilt and size, and the `Curved`
+  Config FO4 VR opens its menu at, its distance and size, and the `Curved`
   panel flag curves a panel as Mods Config's menu curves. Both follow Mods Config's
   `[Panel]` settings. A mod built with the 2.1 header needs this RPS UI Framework; mods
   built with 2.0 keep working.
@@ -16,9 +16,10 @@ wheel keeps working, and its Config opens nothing.
 ### Changed
 
 - **Panels open and curve as Mods Config FO4 VR's menu does.** VR Mod Explorer, VR
-  Advanced Console and ROCK's setup wizard open as far away, as high, as tilted and as
-  curved as Mods Config's menu, with their text the same size, so going between them no
-  longer jumps. Tuning Mods Config's `[Panel]` moves them too.
+  Advanced Console and ROCK's setup wizard open as far away and as curved as Mods
+  Config's menu, with their text the same size, so going between them no longer jumps.
+  They stay upright, just under eye level, so their keyboard stays above the floor.
+  Tuning Mods Config's distance, curve and scale moves them too.
 - **The pointer matches Mods Config FO4 VR's.** It starts from the same place on the
   hand at the same angle, draws the same ray, and its mark lies on the panel where the
   ray meets it, in place of the ring drawn in the panel. RPS UI reads Mods Config's

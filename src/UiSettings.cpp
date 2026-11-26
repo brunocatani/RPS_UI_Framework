@@ -132,8 +132,6 @@ namespace rpsui::settings
                 auto& placement = look.panel;
                 placement.scale = readPanelNumber(panel["fScale"], placement.scale, 1.0f);
                 placement.distance = readPanelNumber(panel["fDistance"], placement.distance, 20.0f);
-                placement.height = readPanelNumber(panel["fHeight"], placement.height, -1.0e4f);
-                placement.tilt = readPanelNumber(panel["fTilt"], placement.tilt, -90.0f);
                 placement.curve = readPanelNumber(panel["fCurve"], placement.curve, 0.0f);
                 const auto pointer = document["Pointer"];
                 if (const auto* offset = pointer["tRayOffset"].as_table()) {

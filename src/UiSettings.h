@@ -45,17 +45,15 @@ namespace rpsui::settings
         float markBorderWidth{ 0.08f };
     };
 
-    // Mods Config FO4 VR's menu placement: [Panel] of ModsConfigFO4VR.toml, read and never written, so a
-    // panel opened in front of the player (Framework getOpeningPose) and a Curved panel look as Mods
-    // Config's menu does, and one tuning moves both. Game units and degrees; the defaults are Mods
+    // Mods Config FO4 VR's menu distance, curve and scale: [Panel] of ModsConfigFO4VR.toml, read and
+    // never written, so a panel opened in front of the player (Framework getOpeningPose) and a Curved
+    // panel are as far, as curved and as large as Mods Config's menu, and one tuning moves both. Its
+    // fHeight and fTilt are not taken (Framework.h kOpeningDrop). Game units; the defaults are Mods
     // Config's, with its own bounds (its Config.cpp).
     struct PanelPlacement
     {
-        // The middle of the panel: this far in front of the eyes and this much above them.
+        // The middle of the panel is this far in front of the eyes.
         float distance{ 160.0f };
-        float height{ -40.0f };
-        // The top tilted back, in degrees.
-        float tilt{ 6.0f };
         // The curve radius over the distance: 1 has the sides as far from the eyes as the middle, 0 is flat.
         float curve{ 1.0f };
         // World units per 48 canvas pixels of Mods Config's menu (its CANVAS_PIXELS_PER_UNIT).

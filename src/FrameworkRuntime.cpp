@@ -1086,17 +1086,16 @@ namespace rpsui
             if (!input::headPose(head, forward)) {
                 return rpsui::api::Result::FrameworkNotReady;
             }
-            // Mods Config's menu hangs from the upright headset node (the headset's place and heading),
-            // its middle fDistance ahead and fHeight up, turned back by fTilt about its width.
+            // From the headset's place and heading, as Mods Config's menu hangs from the upright headset
+            // node, fDistance ahead; upright and just under the eyes, where a panel's keyboard under it
+            // stays above the floor (Mods Config's fHeight and fTilt put it into the floor).
             const auto& placement = settings::current()->panel;
-            const float tilt = placement.tilt * std::numbers::pi_v<float> / 180.0f;
-            const float cosine = std::cos(tilt), sine = std::sin(tilt);
             rpsui::api::framework::PanelPose pose;
             for (std::size_t axis = 0; axis < 3; ++axis) {
                 const float vertical = axis == 2 ? 1.0f : 0.0f;
-                pose.center[axis] = head[axis] + forward[axis] * placement.distance + vertical * placement.height;
-                pose.up[axis] = vertical * cosine + forward[axis] * sine;
-                pose.front[axis] = -forward[axis] * cosine + vertical * sine;
+                pose.center[axis] = head[axis] + forward[axis] * placement.distance - vertical * api::framework::kOpeningDrop;
+                pose.up[axis] = vertical;
+                pose.front[axis] = -forward[axis];
             }
             pose.right[0] = forward[1];
             pose.right[1] = -forward[0];

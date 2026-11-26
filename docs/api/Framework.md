@@ -44,10 +44,10 @@ A `Curved` panel is bent around a cylinder along its `up` axis, in front of the 
 
 ### Opening where Mods Config FO4 VR's menu opens
 
-`getOpeningPose` (2.1) fills a `PanelPose` for one of your panels at the place Mods Config FO4 VR opens its menu, so going from Mods Config's menu to your panel, or back, does not move the view. Call it on the game thread, from an Input callback or the game's frame, then present the pose. It reads Mods Config's `[Panel]` settings, with Mods Config's defaults when it is not installed:
+`getOpeningPose` (2.1) fills a `PanelPose` for one of your panels as far away and as large as Mods Config FO4 VR opens its menu, so going from Mods Config's menu to your panel, or back, does not change the view's depth or scale. Call it on the game thread, from an Input callback or the game's frame, then present the pose. It reads Mods Config's `[Panel]` settings, with Mods Config's defaults when it is not installed:
 
-- The middle of the panel is `fDistance` in front of the headset's heading and `fHeight` above the eyes (160 and -40 game units).
-- The panel is upright and faces the player, its top tilted back by `fTilt` (6 degrees).
+- The middle of the panel is `fDistance` in front of the headset's heading (160 game units) and `kOpeningDrop` (10 game units) under the eyes.
+- The panel is upright and faces the player. Mods Config's `fHeight` and `fTilt` are not taken: so low and tilted, a keyboard panel under it reaches the floor.
 - Its width shows its layout at the size Mods Config's menu shows its own: `layoutWidth * fScale / 48` (a 1440-unit layout is 180 game units at the default `fScale` 6), within the registered widths, and its height keeps the layout's shape.
 
 It returns `FrameworkNotReady` while RPS UI has not read the headset. Register the panel `Curved` to match Mods Config's curve as well, and give it a `maximumPhysicalWidth` above the opening width so a larger `fScale` is not cut short.

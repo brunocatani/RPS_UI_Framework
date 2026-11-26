@@ -77,6 +77,9 @@ namespace rpsui::api::framework
         std::uint64_t ownerToken{ 0 };
     };
 
+    // 2.1: game units the middle of a getOpeningPose panel is under the eyes.
+    inline constexpr float kOpeningDrop = 10.0f;
+
     struct PanelPose
     {
         float center[3]{};
@@ -327,11 +330,12 @@ namespace rpsui::api::framework
         // controllers, dropped otherwise.
         Result(RPSUI_CALL* pulseHaptic)(std::uint64_t ownerToken, PhysicalHand hand, float strength) noexcept {};
 
-        // 2.1. Game thread, while the UI has the controllers. The pose Mods Config FO4 VR opens its
-        // menu at, for this panel: in front of the headset's heading by Mods Config's fDistance and
-        // fHeight above the eyes, upright, facing the player with its top tilted back by fTilt, and
-        // as wide as its layout shown at the size Mods Config's menu shows its own (fScale), within
-        // the panel's registered widths. FrameworkNotReady while the headset is not read.
+        // 2.1. Game thread, while the UI has the controllers. A pose in front of the headset's
+        // heading at Mods Config FO4 VR's menu distance (fDistance), as wide as its layout shown at
+        // the size Mods Config's menu shows its own (fScale) within the panel's registered widths,
+        // upright and facing the player, its middle kOpeningDrop under the eyes. It does not take
+        // Mods Config's fHeight and fTilt: so low and tilted, a panel's keyboard under it reaches
+        // the floor. FrameworkNotReady while the headset is not read.
         Result(RPSUI_CALL* getOpeningPose)(std::uint64_t ownerToken, std::uint64_t panelHandle, PanelPose* outPose) noexcept {};
     };
 
