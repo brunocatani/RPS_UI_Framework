@@ -39,7 +39,7 @@ struct State {
  std::array<std::array<float,3>,2> aim{{{0,1,0},{0,1,0}}};
  // Set by setPointerAim: the consumer's aim on the wand node replaces Mods Config's ray. Protected by mutex.
  bool consumerAim{};
- float head[3]{};bool headValid{}; // Game tick only.
+ float head[3]{};float headForward[3]{};bool headValid{}; // Game tick only; headForward is level and unit length.
  std::uint64_t keyboardOwner{},keyboardRenewed{}; // Protected by mutex.
  std::atomic_bool installed{},session{},allowPollCapture{};
  std::atomic_uint32_t devices[2]{vr::k_unTrackedDeviceIndexInvalid,vr::k_unTrackedDeviceIndexInvalid};
@@ -156,12 +156,16 @@ unsigned nativeHand(std::uintptr_t player,std::uintptr_t offset,api::input::Hand
  if(!read(node+offsetof(RE::NiAVObject,world),transform))return 2;
  return input_policy::nativeWandPose(transform,hand,aim,origin)?0:3;
 }
-bool nativeHead(std::uintptr_t player,float (&out)[3]) {
- std::uintptr_t node{};RE::NiPoint3 at{};
+// The headset's position and its heading: its forward (local +Y, row 1 of the world rotation) laid level.
+bool nativeHead(std::uintptr_t player,float (&out)[3],float (&forward)[3]) {
+ std::uintptr_t node{};RE::NiTransform world{};
  if(!read(player+kHmd,node) || node<0x10000 || node>0x00007fffffffffff || node%alignof(void*))return false;
- if(!read(node+offsetof(RE::NiAVObject,world)+offsetof(RE::NiTransform,translate),at))return false;
+ if(!read(node+offsetof(RE::NiAVObject,world),world))return false;
+ const auto& at=world.translate;
  if(!std::isfinite(at.x) || !std::isfinite(at.y) || !std::isfinite(at.z))return false;
- out[0]=at.x;out[1]=at.y;out[2]=at.z;return true;
+ const float x=world.rotate.entry[1].x,y=world.rotate.entry[1].y,length=std::hypot(x,y);
+ if(!std::isfinite(length) || length<0.05f)return false;
+ out[0]=at.x;out[1]=at.y;out[2]=at.z;forward[0]=x/length;forward[1]=y/length;forward[2]=0.0f;return true;
 }
 void publishMask(unsigned slot,const api::input::Capture& capture) {
  auto& s=state();for(unsigned hand=0;hand<2;++hand){s.masks[slot].buttons[hand]=capture.buttons[hand];s.masks[slot].chord[hand]=capture.chord[hand];s.masks[slot].stickAxes[hand]=capture.stickAxes[hand]&3u;}
@@ -218,7 +222,7 @@ void update() {
     hand.valid=poseStage==0;hand.pressed=raw.ulButtonPressed;hand.stick[0]=raw.rAxis[0].x;hand.stick[1]=raw.rAxis[0].y;
     if(s.handStage[side]!=poseStage){s.handStage[side]=poseStage;log::info("UI native wand hand={} stage={} (0=ready, 1=node, 2=world read, 3=transform, 4=tracking)",side,poseStage);}
    }
-   s.headValid=nativeHead(player,s.head);
+   s.headValid=nativeHead(player,s.head,s.headForward);
    s.frame.ready=s.frame.hands[0].valid || s.frame.hands[1].valid;
    if(!s.frame.ready)stage=5;
    else if(mods_config_menu::isOpen())stage=6;
@@ -320,6 +324,10 @@ bool installed() noexcept{return state().installed.load();}
 bool headPosition(float (&out)[3]) noexcept {
  const auto& s=state();if(!s.headValid)return false;
  out[0]=s.head[0];out[1]=s.head[1];out[2]=s.head[2];return true;
+}
+bool headPose(float (&position)[3],float (&forward)[3]) noexcept {
+ const auto& s=state();if(!s.headValid)return false;
+ std::copy_n(s.head,3,position);std::copy_n(s.headForward,3,forward);return true;
 }
 void sessionReady(bool ready) noexcept{
  auto& s=state();s.session=ready;if(ready)return;

@@ -105,15 +105,36 @@ namespace rpsui::settings
             return value && std::isfinite(*value) ? std::clamp(static_cast<float>(*value), 0.0f, maximum) : fallback;
         }
 
-        // Mods Config's [Pointer]: its defaults where the file, the table or a value is missing or unreadable.
-        // Watcher (or load thread at start) only; reads the file and never writes it.
-        [[nodiscard]] PointerStyle readPointer(const std::filesystem::path& file)
+        struct ModsConfigLook
         {
-            PointerStyle style;
+            PointerStyle pointer;
+            PanelPlacement panel;
+        };
+
+        // A number of Mods Config's [Panel], with its lower bound; its default when missing or unreadable.
+        [[nodiscard]] float readPanelNumber(const toml::node_view<const toml::node> node, float fallback, float minimum)
+        {
+            const auto value = node.value<double>();
+            return value && std::isfinite(*value) ? (std::max)(static_cast<float>(*value), minimum) : fallback;
+        }
+
+        // Mods Config's [Pointer] and [Panel]: its defaults where the file, a table or a value is missing or
+        // unreadable. Watcher (or load thread at start) only; reads the file and never writes it.
+        [[nodiscard]] ModsConfigLook readModsConfig(const std::filesystem::path& file)
+        {
+            ModsConfigLook look;
+            auto& style = look.pointer;
             std::error_code error;
-            if (file.empty() || !std::filesystem::exists(file, error)) return style;
+            if (file.empty() || !std::filesystem::exists(file, error)) return look;
             try {
                 const toml::table document = toml::parse_file(file.native());
+                const auto panel = document["Panel"];
+                auto& placement = look.panel;
+                placement.scale = readPanelNumber(panel["fScale"], placement.scale, 1.0f);
+                placement.distance = readPanelNumber(panel["fDistance"], placement.distance, 20.0f);
+                placement.height = readPanelNumber(panel["fHeight"], placement.height, -1.0e4f);
+                placement.tilt = readPanelNumber(panel["fTilt"], placement.tilt, -90.0f);
+                placement.curve = readPanelNumber(panel["fCurve"], placement.curve, 0.0f);
                 const auto pointer = document["Pointer"];
                 if (const auto* offset = pointer["tRayOffset"].as_table()) {
                     readNumbers(offset->get("pos"), style.rayPosition, 3);
@@ -128,10 +149,10 @@ namespace rpsui::settings
                 readColor(pointer["cMarkBorderColor"], style.markBorderColor);
                 style.markBorderWidth = readLength(pointer["fMarkBorderWidth"], style.markBorderWidth, 5.0f);
             } catch (const std::exception& failure) {
-                log::warn("Mods Config FO4 VR's pointer settings could not be read ({}); its defaults apply", failure.what());
-                return PointerStyle{};
+                log::warn("Mods Config FO4 VR's pointer and panel settings could not be read ({}); its defaults apply", failure.what());
+                return ModsConfigLook{};
             }
-            return style;
+            return look;
         }
 
         // Preview values by "table.key", as RPS::Settings::settingPath names them.
@@ -148,7 +169,7 @@ namespace rpsui::settings
             std::filesystem::path themeFile;
             std::uint64_t themeRevision{ 0 };
             // Watcher (or load thread at start) only.
-            PointerStyle pointer;
+            ModsConfigLook modsConfig;
             std::jthread watcher;
             // Guarded by requestMutex: written on the game thread, taken by the watcher,
             // which wake rouses.
@@ -232,7 +253,8 @@ namespace rpsui::settings
             } else {
                 next->theme = previous->theme;
             }
-            next->pointer = value.pointer;
+            next->pointer = value.modsConfig.pointer;
+            next->panel = value.modsConfig.panel;
             next->revision = store.revision();
             // A file read is logged; a preview is not, as a slider drag sends many.
             if (!reason.empty())
@@ -289,9 +311,9 @@ namespace rpsui::settings
                     if (stop.stop_requested()) break;
                 }
                 if (pointerChanged) {
-                    value.pointer = readPointer(pointerFile);
+                    value.modsConfig = readModsConfig(pointerFile);
                     pointerWritten = pointerNow;
-                    log::info("Mods Config FO4 VR's pointer settings reread");
+                    log::info("Mods Config FO4 VR's pointer and panel settings reread");
                 }
                 try {
                     if (readFiles)
@@ -315,7 +337,7 @@ namespace rpsui::settings
         if (value.store) return;
         try {
             value.directory = configDirectory();
-            value.pointer = readPointer(modsConfigFile(value.directory));
+            value.modsConfig = readModsConfig(modsConfigFile(value.directory));
             if (value.directory.empty()) {
                 log::warn("RPS UI settings: Documents is unavailable; built-in defaults apply");
                 auto next = std::make_shared<Snapshot>();

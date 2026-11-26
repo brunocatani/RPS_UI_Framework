@@ -3,6 +3,7 @@
 #include <RPS_UI_Framework/WorldDraw.h>
 #include <array>
 #include <cassert>
+#include <cstddef>
 #include <iostream>
 
 // Discovery negotiation over RPS UI's real interface tables: exact major,
@@ -34,7 +35,8 @@ int main() {
     assert(query(InterfaceId::Framework, 2, 0, sizeof(framework::Api), &out) == Result::Ok);
     assert(out == &g_entries[0] && out->table == &g_framework && out->tableByteSize == sizeof(framework::Api));
     assert(query(InterfaceId::WorldDraw, 2, 0, sizeof(world_draw::Api), &out) == Result::Ok);
-    assert(out->requiredFrameworkMajor == framework::kMajor && out->requiredFrameworkMinor == framework::kMinor);
+    // Interfaces require Framework 2.0, so consumers built with the 2.0 header keep accepting them.
+    assert(out->requiredFrameworkMajor == framework::kMajor && out->requiredFrameworkMinor == 0);
 
     // Only major 2 is served.
     for (const std::uint32_t major : { 1u, 3u }) {
@@ -44,7 +46,10 @@ int main() {
 
     // An older (smaller) table request is served; a newer minor or larger table is not.
     assert(query(InterfaceId::Framework, 2, 0, 8, &out) == Result::Ok && out);
-    assert(query(InterfaceId::Framework, 2, 1, 8, &out) == Result::UnsupportedMinor && !out);
+    assert(query(InterfaceId::Framework, 2, 1, 8, &out) == Result::Ok && out);
+    assert(query(InterfaceId::Framework, 2, framework::kMinor + 1, 8, &out) == Result::UnsupportedMinor && !out);
+    // A 2.0 consumer asks for the 2.0 table's size, a prefix of 2.1's.
+    assert(query(InterfaceId::Framework, 2, 0, offsetof(framework::Api, getOpeningPose), &out) == Result::Ok && out);
     assert(query(InterfaceId::Framework, 2, 0, sizeof(framework::Api) + 8, &out) == Result::TableTooSmall && !out);
 
     assert(query(static_cast<InterfaceId>(99), 2, 0, 8, &out) == Result::UnknownInterface && !out);

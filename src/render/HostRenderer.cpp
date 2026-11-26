@@ -11,6 +11,7 @@
 #include "render/WorldDrawRenderer.h"
 #include "render/WorldPanelDepth.h"
 #include "NumberOverlayLayout.h"
+#include "PointerPanelIntersection.h"
 #include "UiSettings.h"
 #include "WorldDrawStore.h"
 
@@ -381,23 +382,6 @@ namespace rpsui::render
             bool swapped_{ false };
         };
 
-        [[nodiscard]] DirectX::XMFLOAT3 addScaled(
-            const DirectX::XMFLOAT3& origin,
-            const DirectX::XMFLOAT3& first,
-            float firstScale,
-            const DirectX::XMFLOAT3& second,
-            float secondScale) noexcept
-        {
-            return {
-                origin.x + first.x * firstScale +
-                    second.x * secondScale,
-                origin.y + first.y * firstScale +
-                    second.y * secondScale,
-                origin.z + first.z * firstScale +
-                    second.z * secondScale,
-            };
-        }
-
         [[nodiscard]] Vertex makeVertex(
             const DirectX::XMFLOAT3& position,
             float u,
@@ -426,43 +410,37 @@ namespace rpsui::render
                 return false;
             }
 
-            const DirectX::XMFLOAT3 center{
-                panel.pose.center[0],
-                panel.pose.center[1],
-                panel.pose.center[2],
+            // A Curved panel is drawn as flat pieces side by side, one for each 2 degrees of its curve
+            // as Mods Config FO4 VR's menu is, each corner on the surface the pointer meets.
+            namespace surface = pointer_panel_intersection;
+            const auto& pose = panel.pose;
+            const surface::Panel shape{
+                .center = { pose.center[0], pose.center[1], pose.center[2] },
+                .right = { pose.right[0], pose.right[1], pose.right[2] },
+                .up = { pose.up[0], pose.up[1], pose.up[2] },
+                .front = { pose.front[0], pose.front[1], pose.front[2] },
+                .width = pose.physicalWidth,
+                .height = pose.physicalHeight,
+                .curveRadius = api::framework::hasPanelFlag(panel.flags, api::framework::PanelFlag::Curved) ?
+                    settings::current()->panel.curveRadius() : 0.0f,
             };
-            const DirectX::XMFLOAT3 right{
-                panel.pose.right[0],
-                panel.pose.right[1],
-                panel.pose.right[2],
-            };
-            const DirectX::XMFLOAT3 up{
-                panel.pose.up[0],
-                panel.pose.up[1],
-                panel.pose.up[2],
-            };
-            const float halfWidth =
-                panel.pose.physicalWidth * 0.5f;
-            const float halfHeight =
-                panel.pose.physicalHeight * 0.5f;
-            const std::array vertices{
-                makeVertex(
-                    addScaled(center, right, -halfWidth, up, halfHeight),
-                    0.0f,
-                    0.0f),
-                makeVertex(
-                    addScaled(center, right, halfWidth, up, halfHeight),
-                    1.0f,
-                    0.0f),
-                makeVertex(
-                    addScaled(center, right, halfWidth, up, -halfHeight),
-                    1.0f,
-                    1.0f),
-                makeVertex(
-                    addScaled(center, right, -halfWidth, up, -halfHeight),
-                    0.0f,
-                    1.0f),
-            };
+            constexpr std::size_t kMaximumPieces = 90;
+            constexpr float kDegreesPerPiece = 2.0f;
+            const float radius = surface::bendRadius(shape);
+            const std::size_t pieces = radius > 0.0f ?
+                std::clamp<std::size_t>(static_cast<std::size_t>(std::ceil(
+                    shape.width / radius * 180.0f / std::numbers::pi_v<float> / kDegreesPerPiece)), 1, kMaximumPieces) :
+                1;
+            const float halfHeight = shape.height * 0.5f;
+            std::array<Vertex, (kMaximumPieces + 1) * 2> vertices{};
+            for (std::size_t column = 0; column <= pieces; ++column) {
+                const float u = static_cast<float>(column) / static_cast<float>(pieces);
+                surface::Vector top{}, bottom{}, right{};
+                surface::surfaceAt(shape, (u - 0.5f) * shape.width, halfHeight, top, right);
+                surface::surfaceAt(shape, (u - 0.5f) * shape.width, -halfHeight, bottom, right);
+                vertices[column * 2] = makeVertex({ top.x, top.y, top.z }, u, 0.0f);
+                vertices[column * 2 + 1] = makeVertex({ bottom.x, bottom.y, bottom.z }, u, 1.0f);
+            }
 
             state.context->SetPredication(nullptr, FALSE);
             state.context->HSSetShader(nullptr, nullptr, 0);
@@ -510,11 +488,13 @@ namespace rpsui::render
                         &projection.composite[eye]));
                 state.effect->Apply(state.context.Get());
                 state.batch->Begin();
-                state.batch->DrawQuad(
-                    vertices[0],
-                    vertices[1],
-                    vertices[2],
-                    vertices[3]);
+                for (std::size_t column = 0; column < pieces; ++column) {
+                    state.batch->DrawQuad(
+                        vertices[column * 2],
+                        vertices[column * 2 + 2],
+                        vertices[column * 2 + 3],
+                        vertices[column * 2 + 1]);
+                }
                 state.batch->End();
             }
             state.effect->SetTexture(nullptr);

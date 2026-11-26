@@ -1,6 +1,6 @@
 # Framework
 
-Header: `RPS_UI_Framework/Framework.h`. Namespace: `rpsui::api::framework`. Version 2.0.
+Header: `RPS_UI_Framework/Framework.h`. Namespace: `rpsui::api::framework`. Version 2.1.
 
 Registers consumers and world panels, submits panel poses and reads panel state. Every other interface takes the owner token issued here.
 
@@ -32,10 +32,25 @@ Registers consumers and world panels, submits panel poses and reads panel state.
 | `CircularInput` | Hit testing uses the inscribed circle (`panelContains`) |
 | `ConfigNavigation` | Opts in to raw stick handoff and grip-back; hold-based wheels leave this unset |
 | `Movable` | The player can carry the panel: grip held on it moves it with the hand, the stick pushes and pulls it, and releasing the grip places it |
+| `Curved` | 2.1. The panel curves around the player as Mods Config FO4 VR's menu does (below). A 2.0 host refuses the bit |
+
+### Curved panels
+
+A `Curved` panel is bent around a cylinder along its `up` axis, in front of the pose's `center` on the `front` side. Its radius is Mods Config FO4 VR's `fCurve` times its `fDistance` (`[Panel]` in `ModsConfigFO4VR.toml`, 1 and 160 without Mods Config), and at least the panel's width over pi, so a panel is at most half of the cylinder. The middle stays at `center`, the sides come toward the player, and the width is kept along the curve: the layout, the pointer's place on it and resizing are those of the flat panel. A panel opened with `getOpeningPose` therefore has its sides as far from the eyes as its middle, as Mods Config's menu does. A change to Mods Config's curve applies to open panels at once.
 
 ## Presenting
 
 `submitPanelPresentation` sends a `PanelPresentation` with a rising `sequence`, a `PanelPose` in game units and the `open` state. The pose's width must be within the registered limits; its height may be anything positive. The layout is scaled onto the panel on each axis, so a height off the layout's shape stretches the drawing. `getPanelState` returns the current pose, pointer hand and resize state; the pose includes the player's resizing and carrying, and `sequence` rises when either changes it. `resetPanelLayout` returns the panel to the pose it was last presented with, at its default width.
+
+### Opening where Mods Config FO4 VR's menu opens
+
+`getOpeningPose` (2.1) fills a `PanelPose` for one of your panels at the place Mods Config FO4 VR opens its menu, so going from Mods Config's menu to your panel, or back, does not move the view. Call it on the game thread, from an Input callback or the game's frame, then present the pose. It reads Mods Config's `[Panel]` settings, with Mods Config's defaults when it is not installed:
+
+- The middle of the panel is `fDistance` in front of the headset's heading and `fHeight` above the eyes (160 and -40 game units).
+- The panel is upright and faces the player, its top tilted back by `fTilt` (6 degrees).
+- Its width shows its layout at the size Mods Config's menu shows its own: `layoutWidth * fScale / 48` (a 1440-unit layout is 180 game units at the default `fScale` 6), within the registered widths, and its height keeps the layout's shape.
+
+It returns `FrameworkNotReady` while RPS UI has not read the headset. Register the panel `Curved` to match Mods Config's curve as well, and give it a `maximumPhysicalWidth` above the opening width so a larger `fScale` is not cut short.
 
 ### Grip and haptics
 

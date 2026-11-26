@@ -8,7 +8,7 @@ namespace rpsui::api::framework
 {
     inline constexpr InterfaceId kInterfaceId = InterfaceId::Framework;
     inline constexpr std::uint32_t kMajor = 2;
-    inline constexpr std::uint32_t kMinor = 0;
+    inline constexpr std::uint32_t kMinor = 1;
 
     enum class PanelFlag : std::uint32_t
     {
@@ -20,6 +20,13 @@ namespace rpsui::api::framework
         // The player may carry the panel: grip held on it past the player's hold
         // time moves it with the hand until released; the stick pushes and pulls it.
         Movable = 1u << 4,
+        // 2.1: the panel curves around the player as Mods Config FO4 VR's menu does, bent around
+        // a cylinder along its up axis whose radius is Mods Config's fCurve times its fDistance
+        // ([Panel] of ModsConfigFO4VR.toml), at least the panel's width over pi. The middle stays at
+        // the pose's center, the sides come toward the front, and the width is kept along the
+        // curve, so the layout and the pointer's place on it are those of the flat panel. A 2.0
+        // host refuses the bit.
+        Curved = 1u << 5,
     };
 
     [[nodiscard]] constexpr bool hasPanelFlag(std::uint32_t flags, PanelFlag flag) noexcept
@@ -319,6 +326,13 @@ namespace rpsui::api::framework
         // strength. Any thread; sent on the next input tick while the UI has the
         // controllers, dropped otherwise.
         Result(RPSUI_CALL* pulseHaptic)(std::uint64_t ownerToken, PhysicalHand hand, float strength) noexcept {};
+
+        // 2.1. Game thread, while the UI has the controllers. The pose Mods Config FO4 VR opens its
+        // menu at, for this panel: in front of the headset's heading by Mods Config's fDistance and
+        // fHeight above the eyes, upright, facing the player with its top tilted back by fTilt, and
+        // as wide as its layout shown at the size Mods Config's menu shows its own (fScale), within
+        // the panel's registered widths. FrameworkNotReady while the headset is not read.
+        Result(RPSUI_CALL* getOpeningPose)(std::uint64_t ownerToken, std::uint64_t panelHandle, PanelPose* outPose) noexcept {};
     };
 
     static_assert(std::is_standard_layout_v<ConsumerRegistration> && sizeof(ConsumerRegistration) == 168);
@@ -333,6 +347,6 @@ namespace rpsui::api::framework
     static_assert(std::is_standard_layout_v<PanelRegistration> && sizeof(PanelRegistration) == 280);
     static_assert(std::is_standard_layout_v<PanelPresentation> && sizeof(PanelPresentation) == 80);
     static_assert(std::is_standard_layout_v<PanelState> && sizeof(PanelState) == 88);
-    static_assert(std::is_standard_layout_v<Api> && sizeof(Api) == 72);
+    static_assert(std::is_standard_layout_v<Api> && sizeof(Api) == 80);
 }
 #pragma pack(pop)

@@ -15,4 +15,6 @@ void endHostFrame() noexcept;
 // Game thread, after this frame's input: the headset's world position, read with the hands;
 // false while the hands are not read.
 bool headPosition(float (&out)[3]) noexcept;
+// The same, with the headset's forward laid level (unit length, z 0).
+bool headPose(float (&position)[3],float (&forward)[3]) noexcept;
 }

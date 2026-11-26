@@ -24,7 +24,7 @@ The plugin is `F4SE/Plugins/RPS_UI_Framework.dll` and its Mods Config page under
 
 ## What it does not own
 
-Each mod owns its settings, their files and its own page in Mods Config FO4 VR. Menus belong to the mods that show them. RobCo PALM owns the wheel. The pointer's ray offset and look are Mods Config FO4 VR's `[Pointer]` (read by `src/UiSettings.cpp`, never written); a consumer's `setPointerAim` replaces the offset with its aim on the wand node. Consumers own their panel contents (their ImGui calls, fonts, styles and textures) and keep their callback data alive until a safe unregister returns `Ok`.
+Each mod owns its settings, their files and its own page in Mods Config FO4 VR. Menus belong to the mods that show them. RobCo PALM owns the wheel. The pointer's ray offset and look are Mods Config FO4 VR's `[Pointer]`, and a panel's opening place and curve its `[Panel]` (both read by `src/UiSettings.cpp`, never written); a consumer's `setPointerAim` replaces the offset with its aim on the wand node. Consumers own their panel contents (their ImGui calls, fonts, styles and textures) and keep their callback data alive until a safe unregister returns `Ok`.
 
 ## Invariants
 

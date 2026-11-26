@@ -328,6 +328,34 @@ namespace
     }
 }
 
+    // A Curved panel: the place the renderer draws a layout point at (surfaceAt) is the place a ray from the
+    // eyes meets it, with the same u and v, and the sides at radius = distance are as far as the middle.
+    void testCurvedIntersection()
+    {
+        using namespace rpsui::pointer_panel_intersection;
+        const Vector eye{ 10, -20, 120 };
+        const Panel panel{ .center = { 10, 140, 80 }, .right = { 1, 0, 0 }, .up = { 0, 0, 1 }, .front = { 0, -1, 0 },
+            .width = 180, .height = 96, .curveRadius = 160 };
+        for (const float u : { 0.02f, 0.3f, 0.5f, 0.81f, 0.99f }) {
+            for (const float v : { 0.05f, 0.5f, 0.9f }) {
+                Vector point{}, right{};
+                surfaceAt(panel, (u - 0.5f) * panel.width, (0.5f - v) * panel.height, point, right);
+                const Vector toPoint = subtract(point, eye);
+                const float length = std::sqrt(dot(toPoint, toPoint));
+                Hit hit;
+                require(intersect({ eye, { toPoint.x / length, toPoint.y / length, toPoint.z / length }, 500 }, panel, hit) &&
+                    hit.inside && std::fabs(hit.u - u) < 1e-3f && std::fabs(hit.v - v) < 1e-3f &&
+                    std::fabs(hit.distance - length) < 1e-2f, "curved panel: ray to a drawn point met it elsewhere");
+                const Vector level = subtract(point, addScaled(panel.center, panel.front, panel.curveRadius));
+                require(std::fabs(std::hypot(level.x, level.y) - panel.curveRadius) < 1e-2f && std::fabs(dot(right, right) - 1) < 1e-4f,
+                    "curved panel: point off its cylinder");
+            }
+        }
+        Hit hit;
+        require(intersect({ eye, { 0, 1, 0 }, 500 }, panel, hit) && std::fabs(hit.distance - 160) < 1e-2f,
+            "curved panel: middle is not at its distance");
+    }
+
 int main()
 {
     try {
@@ -353,6 +381,7 @@ int main()
         testPointerSelection();
         testClickGate();
         testIntersection();
+        testCurvedIntersection();
         testResize();
         testContextualScroll();
         testStereoPolicy();

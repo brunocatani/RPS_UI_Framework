@@ -31,7 +31,7 @@ namespace rpsui
             using api::framework::PanelFlag;
             std::uint32_t mask = 0;
             for (const auto flag : { PanelFlag::Transparent, PanelFlag::FixedSize, PanelFlag::CircularInput,
-                     PanelFlag::ConfigNavigation, PanelFlag::Movable })
+                     PanelFlag::ConfigNavigation, PanelFlag::Movable, PanelFlag::Curved })
                 mask |= static_cast<std::uint32_t>(flag);
             return mask;
         }();
@@ -212,8 +212,9 @@ namespace rpsui
                 static_cast<std::uint32_t>(handle));
         }
 
+        // A Curved panel's surface takes Mods Config's curve as it is now, so tuning it moves open panels too.
         [[nodiscard]] pointer_panel_intersection::Panel intersectionPanel(
-            const rpsui::api::framework::PanelPose& pose) noexcept
+            const rpsui::api::framework::PanelPose& pose, std::uint32_t flags) noexcept
         {
             return {
                 .center = { pose.center[0], pose.center[1], pose.center[2] },
@@ -222,6 +223,8 @@ namespace rpsui
                 .front = { pose.front[0], pose.front[1], pose.front[2] },
                 .width = pose.physicalWidth,
                 .height = pose.physicalHeight,
+                .curveRadius = api::framework::hasPanelFlag(flags, api::framework::PanelFlag::Curved) ?
+                    settings::current()->panel.curveRadius() : 0.0f,
             };
         }
     }
@@ -1064,6 +1067,50 @@ namespace rpsui
         }
     }
 
+    rpsui::api::Result FrameworkRuntime::getOpeningPose(
+        std::uint64_t ownerToken,
+        std::uint64_t panelHandle,
+        rpsui::api::framework::PanelPose& outPose) const noexcept
+    {
+        try {
+            outPose = {};
+            std::scoped_lock lock(mutex_);
+            const auto* panel = findPanelLocked(panelHandle);
+            if (!panel) {
+                return rpsui::api::Result::PanelNotRegistered;
+            }
+            if (panel->ownerToken != ownerToken) {
+                return rpsui::api::Result::OwnershipMismatch;
+            }
+            float head[3]{}, forward[3]{};
+            if (!input::headPose(head, forward)) {
+                return rpsui::api::Result::FrameworkNotReady;
+            }
+            // Mods Config's menu hangs from the upright headset node (the headset's place and heading),
+            // its middle fDistance ahead and fHeight up, turned back by fTilt about its width.
+            const auto& placement = settings::current()->panel;
+            const float tilt = placement.tilt * std::numbers::pi_v<float> / 180.0f;
+            const float cosine = std::cos(tilt), sine = std::sin(tilt);
+            rpsui::api::framework::PanelPose pose;
+            for (std::size_t axis = 0; axis < 3; ++axis) {
+                const float vertical = axis == 2 ? 1.0f : 0.0f;
+                pose.center[axis] = head[axis] + forward[axis] * placement.distance + vertical * placement.height;
+                pose.up[axis] = vertical * cosine + forward[axis] * sine;
+                pose.front[axis] = -forward[axis] * cosine + vertical * sine;
+            }
+            pose.right[0] = forward[1];
+            pose.right[1] = -forward[0];
+            pose.right[2] = 0.0f;
+            pose.physicalWidth = std::clamp(panel->layoutWidth * placement.unitsPerLayoutUnit(),
+                panel->minimumPhysicalWidth, panel->maximumPhysicalWidth);
+            pose.physicalHeight = pose.physicalWidth * panel->layoutHeight / panel->layoutWidth;
+            outPose = pose;
+            return rpsui::api::Result::Ok;
+        } catch (...) {
+            return rpsui::api::Result::InternalError;
+        }
+    }
+
     bool FrameworkRuntime::requestInputSuppressionLocked(
         const api::input::Frame& snapshot, pointer_hand_selection::Hand hand) noexcept
     {
@@ -1155,7 +1202,7 @@ namespace rpsui
                     pointer_panel_intersection::Hit hit{};
                     if (pointer_panel_intersection::intersect(
                             sample.ray,
-                            intersectionPanel(panel.pose),
+                            intersectionPanel(panel.pose, panel.flags),
                             hit) &&
                         hit.inside && api::framework::panelContains(panel.flags, hit.u, hit.v) &&
                         hit.distance < nearest) {
@@ -1359,7 +1406,7 @@ namespace rpsui
             for (unsigned side = 0; side < samples.size(); ++side) {
                 const auto& sample = samples[side];
                 pointer_panel_intersection::Hit hit{};
-                const bool planeHit = sample.rayValid && pointer_panel_intersection::intersect(sample.ray, intersectionPanel(tracePanel->pose), hit);
+                const bool planeHit = sample.rayValid && pointer_panel_intersection::intersect(sample.ray, intersectionPanel(tracePanel->pose, tracePanel->flags), hit);
                 log::info("UI pointer sample: frame={} hand={} valid={} origin=({:.2f},{:.2f},{:.2f}) direction=({:.3f},{:.3f},{:.3f}) panel={} planeHit={} uv=({:.3f},{:.3f}) hitPanel={} capture={} rawDown={} click={}",
                     snapshot.sequence, side, sample.rayValid, sample.ray.origin.x, sample.ray.origin.y, sample.ray.origin.z,
                     sample.ray.direction.x, sample.ray.direction.y, sample.ray.direction.z, traceHandle, planeHit, hit.u, hit.v,
@@ -1414,7 +1461,7 @@ namespace rpsui
                 sample.rayValid &&
                 pointer_panel_intersection::intersect(
                     sample.ray,
-                    intersectionPanel(activeResize_.initialPose),
+                    intersectionPanel(activeResize_.initialPose, panel ? panel->flags : 0u),
                     hit);
             if (!panel || !planeHit) {
                 clearPointerStateLocked();
@@ -1514,7 +1561,7 @@ namespace rpsui
         pointer_panel_intersection::Hit hit{};
         if (!pointer_panel_intersection::intersect(
                 sample.ray,
-                intersectionPanel(panel->pose),
+                intersectionPanel(panel->pose, panel->flags),
                 hit)) {
             return;
         }
@@ -1626,12 +1673,13 @@ namespace rpsui
                     continue;
                 }
                 const auto& pose = panel.pose;
-                const PointerVector right{ pose.right[0], pose.right[1], pose.right[2] };
-                const PointerVector up{ pose.up[0], pose.up[1], pose.up[2] };
+                const auto surface = intersectionPanel(pose, panel.flags);
                 const auto across = (panel.input.x / panel.layoutWidth - 0.5f) * pose.physicalWidth;
                 const auto above = (0.5f - panel.input.y / panel.layoutHeight) * pose.physicalHeight;
-                const auto center = added(added(PointerVector{ pose.center[0], pose.center[1], pose.center[2] },
-                    scaled(right, across)), scaled(up, above));
+                // The mark lies on the surface where the pointer is, along its curve.
+                PointerVector center{}, right{};
+                pointer_panel_intersection::surfaceAt(surface, across, above, center, right);
+                const PointerVector up = surface.up;
                 const auto& ray = pointerRays_[side];
                 const float distance = pointer_panel_intersection::dot(pointer_panel_intersection::subtract(center, ray.origin), ray.direction);
                 if (!pointer_panel_intersection::finite(center) || !(distance > 0.0f)) continue;

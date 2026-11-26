@@ -4,7 +4,7 @@
 // and the theme it names (ThemeStore.h).
 //
 // Thread model: start() reads both files, and Mods Config FO4 VR's
-// ModsConfigFO4VR.toml for its pointer, on the plugin load thread, then a
+// ModsConfigFO4VR.toml for its pointer and its panel's place, on the plugin load thread, then a
 // watcher thread polls their write times and rereads them after an edit (Mods
 // Config FO4 VR's Save or a text editor). Each read publishes a new immutable
 // Snapshot; render and input threads take the current one with current(),
@@ -45,6 +45,27 @@ namespace rpsui::settings
         float markBorderWidth{ 0.08f };
     };
 
+    // Mods Config FO4 VR's menu placement: [Panel] of ModsConfigFO4VR.toml, read and never written, so a
+    // panel opened in front of the player (Framework getOpeningPose) and a Curved panel look as Mods
+    // Config's menu does, and one tuning moves both. Game units and degrees; the defaults are Mods
+    // Config's, with its own bounds (its Config.cpp).
+    struct PanelPlacement
+    {
+        // The middle of the panel: this far in front of the eyes and this much above them.
+        float distance{ 160.0f };
+        float height{ -40.0f };
+        // The top tilted back, in degrees.
+        float tilt{ 6.0f };
+        // The curve radius over the distance: 1 has the sides as far from the eyes as the middle, 0 is flat.
+        float curve{ 1.0f };
+        // World units per 48 canvas pixels of Mods Config's menu (its CANVAS_PIXELS_PER_UNIT).
+        float scale{ 6.0f };
+
+        [[nodiscard]] float curveRadius() const noexcept { return curve * distance; }
+        // Game units per layout unit: a panel's layout shown at the size Mods Config shows its pixels.
+        [[nodiscard]] float unitsPerLayoutUnit() const noexcept { return scale / 48.0f; }
+    };
+
     struct Snapshot
     {
         // Texture pixels per layout unit at a panel's default size.
@@ -56,6 +77,7 @@ namespace rpsui::settings
         // Never null once start() ran; its revision changes with every theme change.
         std::shared_ptr<const theme_store::ThemeData> theme;
         PointerStyle pointer;
+        PanelPlacement panel;
         std::uint64_t revision{ 0 };
     };
 

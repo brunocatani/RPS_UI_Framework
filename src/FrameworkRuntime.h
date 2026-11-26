@@ -144,6 +144,11 @@ namespace rpsui
             std::uint64_t ownerToken,
             std::uint64_t panelHandle,
             rpsui::api::framework::PanelState& outState) const noexcept;
+        // Game thread: Mods Config FO4 VR's opening place for the panel, from this tick's headset.
+        [[nodiscard]] rpsui::api::Result getOpeningPose(
+            std::uint64_t ownerToken,
+            std::uint64_t panelHandle,
+            rpsui::api::framework::PanelPose& outPose) const noexcept;
 
         api::Result registerCooperativePanel(std::uint64_t ownerToken,
             const api::cooperation::PanelRegistration&, api::cooperation::PanelAgreement&) noexcept;

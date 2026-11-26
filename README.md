@@ -34,6 +34,11 @@ its look and its mark on the panel. RPS UI reads them from Mods Config's own set
 (`[Pointer]` in `ModsConfigFO4VR.toml`), so tuning Mods Config's pointer moves both.
 Without Mods Config the pointer keeps Mods Config's defaults.
 
+Panels that open in front of you (VR Mod Explorer, VR Advanced Console, ROCK's setup
+wizard) open where Mods Config's menu opens, as far, as high, as tilted and as curved,
+with their text the same size, from Mods Config's `[Panel]` settings. Tuning those
+moves both.
+
 On panels that allow it, hold grip on the panel to carry it, push or pull it with the
 stick, and release grip to place it. A short grip press is Back.
 
