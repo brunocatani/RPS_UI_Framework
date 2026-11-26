@@ -29,6 +29,11 @@ change shows on the panels as you make it; Save keeps it. The page edits
 also edit by hand. Themes are files you can copy, edit and share; see
 [Themes](docs/Themes.md).
 
+Every panel is pointed at as Mods Config FO4 VR's menu is: the same ray from the hand,
+its look and its mark on the panel. RPS UI reads them from Mods Config's own settings
+(`[Pointer]` in `ModsConfigFO4VR.toml`), so tuning Mods Config's pointer moves both.
+Without Mods Config the pointer keeps Mods Config's defaults.
+
 On panels that allow it, hold grip on the panel to carry it, push or pull it with the
 stick, and release grip to place it. A short grip press is Back.
 

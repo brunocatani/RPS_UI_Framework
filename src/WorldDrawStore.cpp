@@ -66,13 +66,14 @@ namespace rpsui::world_draw
         lines.clear();
         texts.clear();
         instances.clear();
+        pointer.clear();
         meshes.clear();
         meshIndex.clear();
     }
 
     bool RenderBatch::empty() const noexcept
     {
-        return spheres.empty() && lines.empty() && texts.empty() && instances.empty();
+        return spheres.empty() && lines.empty() && texts.empty() && instances.empty() && pointer.empty();
     }
 
     // Returns open owners only; a closing owner accepts no further calls.
@@ -279,6 +280,7 @@ namespace rpsui::world_draw
         out.clear();
         try {
             std::scoped_lock lock(mutex_);
+            if (frame <= pointerExpiresAfterFrame_) out.pointer.assign(pointer_.begin(), pointer_.end());
             for (const auto& state : owners_) {
                 if (!state.published || frame > state.expiresAfterFrame) continue;
                 out.spheres.insert(out.spheres.end(), state.spheres.begin(), state.spheres.end());
@@ -302,6 +304,22 @@ namespace rpsui::world_draw
             return false;
         }
         return !out.empty();
+    }
+
+    void Store::setPointer(std::span<const PointerVertex> triangles, std::uint64_t frame) noexcept
+    {
+        // Input frames come once a game frame; three rendered frames cover a late one without
+        // leaving the pointer behind when input stops.
+        constexpr std::uint64_t kPointerLeaseFrames = 3;
+        try {
+            std::scoped_lock lock(mutex_);
+            pointer_.assign(triangles.begin(), triangles.end());
+            pointerExpiresAfterFrame_ = triangles.empty() ? 0 : frame + kPointerLeaseFrames;
+        } catch (...) {
+            std::scoped_lock lock(mutex_);
+            pointer_.clear();
+            pointerExpiresAfterFrame_ = 0;
+        }
     }
 
     Store& store() noexcept

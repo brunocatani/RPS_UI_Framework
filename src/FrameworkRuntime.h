@@ -9,6 +9,7 @@
 #include "PointerPanelIntersection.h"
 #include "PanelCooperation.h"
 #include "RegistryCapacity.h"
+#include "WorldDrawStore.h"
 #include <RPS_UI_Framework/Registry.h>
 
 #include <RPS_UI_Framework/Framework.h>
@@ -319,6 +320,11 @@ namespace rpsui
             pointer_hand_selection::Hand hand) noexcept;
         void clearAllInputSuppressionLocked() noexcept;
         void clearPointerStateLocked() noexcept;
+        // Game thread, after each input frame: the pointer's ray and mark, as Mods Config FO4 VR's
+        // menu draws them (F4VR Common Framework's Pointer::draw), with Mods Config's [Pointer] look.
+        // The hand that operates a panel gets its ray up to the panel and its mark there; the other
+        // hand, when its ray is on a panel, a fainter ray and no mark.
+        void publishPointerLocked() noexcept;
 
         mutable std::mutex mutex_;
         std::vector<ConsumerRecord> consumers_;
@@ -333,6 +339,17 @@ namespace rpsui
         std::atomic_bool rendererReady_{ false };
         std::atomic<api::cooperation::HookStatus> hookStatus_{ api::cooperation::HookStatus::NotInstalled };
 
+        // Each hand's ray of the last input frame, and how far along it the nearest panel it is on is
+        // (0 for none), before a hand is chosen; publishPointerLocked draws from them.
+        struct PointerRay
+        {
+            bool valid{ false };
+            pointer_panel_intersection::Vector origin{};
+            pointer_panel_intersection::Vector direction{};
+            float hitDistance{ 0.0f };
+        };
+        std::array<PointerRay, 2> pointerRays_{};
+        std::vector<world_draw::PointerVertex> pointerScratch_;
         std::array<HandState, 2> handState_{};
         std::array<contextual_scroll::State, 2> scrollState_{};
         pointer_hand_selection::State pointerSelection_{};

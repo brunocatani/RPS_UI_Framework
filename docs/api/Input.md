@@ -42,4 +42,4 @@ There is one owner at a time, and a new owner starts with an empty queue. A fals
 
 ## Pointer aim
 
-`setPointerAim` works on the game thread and sets the shared UI aim from a `PointerAim` record. The settings host owns persistence. Angles are degrees relative to native controller forward: positive pitch aims up and positive yaw aims right. Pitch ranges over [-180, 180] and yaw over [-90, 90]. Changes apply to every UI panel on the next input frame.
+`setPointerAim` works on the game thread and sets the shared UI aim from a `PointerAim` record. The settings host owns persistence. Angles are degrees relative to native controller forward: positive pitch aims up and positive yaw aims right. Pitch ranges over [-180, 180] and yaw over [-90, 90]. Changes apply to every UI panel on the next input frame. Until a mod calls it, the pointer is Mods Config FO4 VR's: its ray offset on the hand, read from Mods Config's `[Pointer]` settings, and `HandInput` carries that ray's start and direction.

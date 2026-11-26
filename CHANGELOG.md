@@ -5,6 +5,14 @@
 Update RPS UI Framework and RobCo PALM together: with RobCo PALM 2.0.2 or older the
 wheel keeps working, and its Config opens nothing.
 
+### Changed
+
+- **The pointer matches Mods Config FO4 VR's.** It starts from the same place on the
+  hand at the same angle, draws the same ray, and its mark lies on the panel where the
+  ray meets it, in place of the ring drawn in the panel. RPS UI reads Mods Config's
+  `[Pointer]` settings (`ModsConfigFO4VR.toml`), so tuning one tunes both; without Mods
+  Config its defaults apply.
+
 ### Removed
 
 - **RPS UI's menu.** Its settings were already in Mods Config FO4 VR. The Spawner is

@@ -225,7 +225,9 @@ namespace rpsui::render::panel_imgui
             ImGui::SetCurrentContext(panel->context.get());
             if (snapshot.primaryDown && pressActivatedControl(*panel->context))
                 haptics::request(snapshot.pointerHand, haptics::kPressTick);
-            imgui_host::drawPointer(panel->theme->theme);
+            // The pointer's mark lies on the panel in the world (FrameworkRuntime::publishPointerLocked),
+            // as on Mods Config FO4 VR's menu; ImGui draws only its other cursors, such as resize arrows.
+            if (ImGui::GetMouseCursor() == ImGuiMouseCursor_Arrow) ImGui::GetIO().MouseDrawCursor = false;
             imgui_host::endFrame();
             return true;
         } catch (...) {

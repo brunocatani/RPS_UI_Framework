@@ -5,6 +5,7 @@
 
 #include <RPS/Settings/Store.h>
 #include <RPS_UI_Framework/ThemeDefaults.h>
+#include <toml++/toml.hpp>
 
 #include <ShlObj.h>
 
@@ -58,6 +59,81 @@ namespace rpsui::settings
             };
         }
 
+        // Mods Config FO4 VR's settings file, beside RPS UI's folder in Mods_Config.
+        [[nodiscard]] std::filesystem::path modsConfigFile(const std::filesystem::path& directory)
+        {
+            return directory.empty() ? std::filesystem::path() : directory.parent_path() / L"ModsConfigFO4VR" / L"ModsConfigFO4VR.toml";
+        }
+
+        // Fills out with count finite numbers of an array; leaves it as it is otherwise.
+        void readNumbers(const toml::node* node, float* out, std::size_t count)
+        {
+            const auto* array = node ? node->as_array() : nullptr;
+            if (!array || array->size() != count) return;
+            float values[4]{};
+            for (std::size_t index = 0; index < count; ++index) {
+                const auto number = (*array)[index].value<double>();
+                if (!number || !std::isfinite(*number)) return;
+                values[index] = static_cast<float>(*number);
+            }
+            std::copy_n(values, count, out);
+        }
+
+        // A color as Mods Config writes it, { rgb = [r, g, b], alpha = a } with each 0 to 255.
+        void readColor(const toml::node_view<const toml::node> node, float (&out)[4])
+        {
+            const auto* table = node.as_table();
+            const auto* rgb = table ? table->get_as<toml::array>("rgb") : nullptr;
+            if (!rgb || rgb->size() != 3) return;
+            float color[4]{ 0.0f, 0.0f, 0.0f, out[3] };
+            for (std::size_t index = 0; index < 3; ++index) {
+                const auto channel = (*rgb)[index].value<double>();
+                if (!channel || !std::isfinite(*channel)) return;
+                color[index] = static_cast<float>(std::clamp(*channel, 0.0, 255.0) / 255.0);
+            }
+            if (const auto alpha = table->get("alpha"); alpha) {
+                const auto value = alpha->value<double>();
+                if (!value || !std::isfinite(*value)) return;
+                color[3] = static_cast<float>(std::clamp(*value, 0.0, 255.0) / 255.0);
+            }
+            std::copy_n(color, 4, out);
+        }
+
+        [[nodiscard]] float readLength(const toml::node_view<const toml::node> node, float fallback, float maximum)
+        {
+            const auto value = node.value<double>();
+            return value && std::isfinite(*value) ? std::clamp(static_cast<float>(*value), 0.0f, maximum) : fallback;
+        }
+
+        // Mods Config's [Pointer]: its defaults where the file, the table or a value is missing or unreadable.
+        // Watcher (or load thread at start) only; reads the file and never writes it.
+        [[nodiscard]] PointerStyle readPointer(const std::filesystem::path& file)
+        {
+            PointerStyle style;
+            std::error_code error;
+            if (file.empty() || !std::filesystem::exists(file, error)) return style;
+            try {
+                const toml::table document = toml::parse_file(file.native());
+                const auto pointer = document["Pointer"];
+                if (const auto* offset = pointer["tRayOffset"].as_table()) {
+                    readNumbers(offset->get("pos"), style.rayPosition, 3);
+                    readNumbers(offset->get("rot"), style.rayRotation, 3);
+                }
+                readColor(pointer["cRayColor"], style.rayColor);
+                style.rayWidth = readLength(pointer["fRayWidth"], style.rayWidth, 5.0f);
+                style.rayMaxLength = readLength(pointer["fRayMaxLength"], style.rayMaxLength, 500.0f);
+                style.rayFade = readLength(pointer["fRayFade"], style.rayFade, 500.0f);
+                readColor(pointer["cMarkColor"], style.markColor);
+                style.markSize = readLength(pointer["fMarkSize"], style.markSize, 5.0f);
+                readColor(pointer["cMarkBorderColor"], style.markBorderColor);
+                style.markBorderWidth = readLength(pointer["fMarkBorderWidth"], style.markBorderWidth, 5.0f);
+            } catch (const std::exception& failure) {
+                log::warn("Mods Config FO4 VR's pointer settings could not be read ({}); its defaults apply", failure.what());
+                return PointerStyle{};
+            }
+            return style;
+        }
+
         // Preview values by "table.key", as RPS::Settings::settingPath names them.
         using Previews = std::map<std::string, std::string, std::less<>>;
 
@@ -71,6 +147,8 @@ namespace rpsui::settings
             std::string themeName;
             std::filesystem::path themeFile;
             std::uint64_t themeRevision{ 0 };
+            // Watcher (or load thread at start) only.
+            PointerStyle pointer;
             std::jthread watcher;
             // Guarded by requestMutex: written on the game thread, taken by the watcher,
             // which wake rouses.
@@ -154,6 +232,7 @@ namespace rpsui::settings
             } else {
                 next->theme = previous->theme;
             }
+            next->pointer = value.pointer;
             next->revision = store.revision();
             // A file read is logged; a preview is not, as a slider drag sends many.
             if (!reason.empty())
@@ -172,8 +251,8 @@ namespace rpsui::settings
             publish(startup ? "loaded" : "reloaded", reloadTheme);
         }
 
-        // Polls both files, RPS_UI.toml and the theme it names, and wakes at once for a
-        // preview or a Save.
+        // Polls the files, RPS_UI.toml, the theme it names and Mods Config's settings, and wakes
+        // at once for a preview or a Save.
         void watch(std::stop_token stop, std::filesystem::path settingsFile)
         {
             auto& value = state();
@@ -181,6 +260,8 @@ namespace rpsui::settings
             auto settingsWritten = std::filesystem::last_write_time(settingsFile, error);
             auto themeFile = value.themeFile;
             auto themeWritten = std::filesystem::last_write_time(themeFile, error);
+            const auto pointerFile = modsConfigFile(value.directory);
+            auto pointerWritten = std::filesystem::last_write_time(pointerFile, error);
             while (!stop.stop_requested()) {
                 bool previewsChanged = false;
                 bool readFileNow = false;
@@ -198,11 +279,19 @@ namespace rpsui::settings
                 const auto themeNow = std::filesystem::last_write_time(themeFile, error);
                 const bool themeChanged = !error && themeNow != themeWritten;
                 const bool readFiles = readFileNow || settingsChanged || themeChanged;
-                if (!readFiles && !previewsChanged) continue;
+                error.clear();
+                const auto pointerNow = std::filesystem::last_write_time(pointerFile, error);
+                const bool pointerChanged = !error && pointerNow != pointerWritten;
+                if (!readFiles && !previewsChanged && !pointerChanged) continue;
                 // An editor's write: let it finish before reading. A Save has finished writing.
-                if (readFiles && !readFileNow) {
+                if ((readFiles && !readFileNow) || pointerChanged) {
                     std::this_thread::sleep_for(250ms);
                     if (stop.stop_requested()) break;
+                }
+                if (pointerChanged) {
+                    value.pointer = readPointer(pointerFile);
+                    pointerWritten = pointerNow;
+                    log::info("Mods Config FO4 VR's pointer settings reread");
                 }
                 try {
                     if (readFiles)
@@ -226,6 +315,7 @@ namespace rpsui::settings
         if (value.store) return;
         try {
             value.directory = configDirectory();
+            value.pointer = readPointer(modsConfigFile(value.directory));
             if (value.directory.empty()) {
                 log::warn("RPS UI settings: Documents is unavailable; built-in defaults apply");
                 auto next = std::make_shared<Snapshot>();

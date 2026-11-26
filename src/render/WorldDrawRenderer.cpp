@@ -585,6 +585,24 @@ float4 main(PS_INPUT input) : SV_Target {
             drawColoredVertices(state, context, state.lineVertices.Get(), kLineVertexCapacity, 2, 2);
         }
 
+        // The pointer's ray and mark: world-space triangles with their own colors, in both eyes.
+        void drawPointer(Resources& state, ID3D11DeviceContext* context, const world_draw::RenderBatch& batch)
+        {
+            if (batch.pointer.empty()) return;
+            state.vertexScratch.clear();
+            for (const auto& corner : batch.pointer) {
+                ColoredVertex vertex{ corner.position[0], corner.position[1], corner.position[2] };
+                std::copy_n(corner.color, 4, vertex.color);
+                state.vertexScratch.push_back(vertex);
+            }
+            context->IASetInputLayout(state.coloredLayout.Get());
+            context->VSSetShader(state.stereoColorVertex.Get(), nullptr, 0);
+            context->PSSetShader(state.pixel.Get(), nullptr, 0);
+            context->RSSetState(state.solid.Get());
+            context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            drawColoredVertices(state, context, state.lineVertices.Get(), kLineVertexCapacity, 3, 2);
+        }
+
         [[nodiscard]] std::array<std::uint8_t, 7> glyphRows(char ch) noexcept
         {
             if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
@@ -765,6 +783,7 @@ float4 main(PS_INPUT input) : SV_Target {
             drawMeshes(state, context, batch);
             drawSpheres(state, context, batch);
             drawLines(state, context, batch);
+            drawPointer(state, context, batch);
             drawTexts(state, context, batch, projection, static_cast<float>(targetDescription.Width),
                 static_cast<float>(targetDescription.Height));
             evictIdleMeshes(state, frame);

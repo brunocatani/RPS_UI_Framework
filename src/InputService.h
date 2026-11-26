@@ -12,4 +12,7 @@ bool rawButton(unsigned hand,unsigned button) noexcept;
 bool captureHost(unsigned hand,bool active,bool configNavigation,bool captureStick = true) noexcept;
 void beginHostFrame() noexcept;
 void endHostFrame() noexcept;
+// Game thread, after this frame's input: the headset's world position, read with the hands;
+// false while the hands are not read.
+bool headPosition(float (&out)[3]) noexcept;
 }

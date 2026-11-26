@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -43,6 +44,13 @@ namespace rpsui::world_draw
         std::shared_ptr<const MeshGeometry> geometry;
     };
 
+    // One corner of the pointer's triangles: a world position and its RGBA color.
+    struct PointerVertex
+    {
+        float position[3]{};
+        float color[4]{};
+    };
+
     struct DrawInstance
     {
         std::uint32_t mesh{ 0 }; // Index into RenderBatch::meshes.
@@ -58,6 +66,7 @@ namespace rpsui::world_draw
         std::vector<api::world_draw::Line> lines;
         std::vector<api::world_draw::Text> texts;
         std::vector<DrawInstance> instances;
+        std::vector<PointerVertex> pointer; // A triangle list.
         std::vector<MeshRef> meshes;
         std::unordered_map<MeshKey, std::uint32_t, MeshKeyHash> meshIndex;
 
@@ -91,6 +100,11 @@ namespace rpsui::world_draw
             const api::world_draw::Mesh& mesh) noexcept;
         [[nodiscard]] api::Result releaseMesh(std::uint64_t owner, std::uint64_t meshId) noexcept;
 
+        // Game thread, each input frame: the pointer's ray and mark, a triangle list RPS UI draws
+        // itself, owned by no consumer. Drawn until the next call, or for a few rendered frames when
+        // none comes; an empty list draws nothing.
+        void setPointer(std::span<const PointerVertex> triangles, std::uint64_t frame) noexcept;
+
         // Fills out with every publication still leased at frame. Returns false
         // when there is nothing to draw or the copy failed.
         bool snapshot(std::uint64_t frame, RenderBatch& out) const noexcept;
@@ -123,6 +137,8 @@ namespace rpsui::world_draw
         mutable std::mutex mutex_;
         std::vector<OwnerState> owners_;
         std::vector<FrameCallback> pendingCallbacks_; // Render thread only.
+        std::vector<PointerVertex> pointer_;
+        std::uint64_t pointerExpiresAfterFrame_{ 0 };
         std::uint64_t nextRevision_{ 1 };
     };
 

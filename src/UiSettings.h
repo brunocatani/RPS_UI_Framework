@@ -3,7 +3,8 @@
 // RPS UI's own settings, Documents\My Games\Fallout4VR\Mods_Config\RPS_UI_Framework\RPS_UI.toml,
 // and the theme it names (ThemeStore.h).
 //
-// Thread model: start() reads both files on the plugin load thread, then a
+// Thread model: start() reads both files, and Mods Config FO4 VR's
+// ModsConfigFO4VR.toml for its pointer, on the plugin load thread, then a
 // watcher thread polls their write times and rereads them after an edit (Mods
 // Config FO4 VR's Save or a text editor). Each read publishes a new immutable
 // Snapshot; render and input threads take the current one with current(),
@@ -24,6 +25,26 @@
 
 namespace rpsui::settings
 {
+    // Mods Config FO4 VR's pointer: [Pointer] of its ModsConfigFO4VR.toml, which RPS UI reads and never
+    // writes, so every panel is pointed at and shows its ray and mark as Mods Config's menu does, and one
+    // tuning moves both. Lengths are game units, colors RGBA 0 to 1. The defaults are Mods Config's.
+    struct PointerStyle
+    {
+        // The ray on the wand's UI node: position, then pitch, roll and yaw in degrees, for the right hand.
+        float rayPosition[3]{ -2.0f, 3.0f, -1.0f };
+        float rayRotation[3]{ -18.0f, 0.0f, -5.0f };
+        float rayColor[4]{ 190.0f / 255.0f, 1.0f, 190.0f / 255.0f, 200.0f / 255.0f };
+        float rayWidth{ 0.2f };
+        float rayMaxLength{ 25.0f };
+        // Over this length the ray fades in at its start and out at its end.
+        float rayFade{ 4.0f };
+        float markColor[4]{ 215.0f / 255.0f, 1.0f, 215.0f / 255.0f, 180.0f / 255.0f };
+        // The mark's radius on the panel, its border the outer markBorderWidth of it.
+        float markSize{ 0.45f };
+        float markBorderColor[4]{ 215.0f / 255.0f, 1.0f, 215.0f / 255.0f, 100.0f / 255.0f };
+        float markBorderWidth{ 0.08f };
+    };
+
     struct Snapshot
     {
         // Texture pixels per layout unit at a panel's default size.
@@ -34,6 +55,7 @@ namespace rpsui::settings
         float gripMoveSeconds{ 0.45f };
         // Never null once start() ran; its revision changes with every theme change.
         std::shared_ptr<const theme_store::ThemeData> theme;
+        PointerStyle pointer;
         std::uint64_t revision{ 0 };
     };
 

@@ -8,6 +8,7 @@
 #include "KeyboardCapture.h"
 #include "ModsConfigMenu.h"
 #include "Logger.h"
+#include "UiSettings.h"
 #include "vrcf/VRControllersManager.h"
 #include <bit>
 
@@ -36,6 +37,9 @@ struct State {
  std::vector<Client> callbacks; // Reused exclusively by the existing game tick.
  api::input::Frame frame;
  std::array<std::array<float,3>,2> aim{{{0,1,0},{0,1,0}}};
+ // Set by setPointerAim: the consumer's aim on the wand node replaces Mods Config's ray. Protected by mutex.
+ bool consumerAim{};
+ float head[3]{};bool headValid{}; // Game tick only.
  std::uint64_t keyboardOwner{},keyboardRenewed{}; // Protected by mutex.
  std::atomic_bool installed{},session{},allowPollCapture{};
  std::atomic_uint32_t devices[2]{vr::k_unTrackedDeviceIndexInvalid,vr::k_unTrackedDeviceIndexInvalid};
@@ -141,11 +145,23 @@ bool blockedMenu() {
  for(const auto& name:names)if(ui->GetMenuOpen(name))return true;
  return false;
 }
-unsigned nativeHand(std::uintptr_t player,std::uintptr_t offset,api::input::HandInput& hand,const std::array<float,3>& aim) {
+// VRPlayerNodes at PlayerCharacter+0x6E0 (CommonLibF4VR, static_assert): PrimaryWandNode 0x6F0,
+// PrimaryUIAttachNode 0x700, SecondaryWandNode 0x768, SecondaryUIOffsetNode 0x788, HMDNode 0x7E0.
+// Mods Config's pointer starts from the two UI nodes, which face the way the hand aims a weapon.
+constexpr std::uintptr_t kPrimaryWand=0x6f0,kPrimaryUi=0x700,kSecondaryWand=0x768,kSecondaryUi=0x788,kHmd=0x7e0;
+unsigned nativeHand(std::uintptr_t player,std::uintptr_t offset,api::input::HandInput& hand,const std::array<float,3>& aim,
+ const std::array<float,3>& origin={}) {
  std::uintptr_t node{};RE::NiTransform transform{};
  if(!read(player+offset,node) || node<0x10000 || node>0x00007fffffffffff || node%alignof(void*))return 1;
  if(!read(node+offsetof(RE::NiAVObject,world),transform))return 2;
- return input_policy::nativeWandPose(transform,hand,aim)?0:3;
+ return input_policy::nativeWandPose(transform,hand,aim,origin)?0:3;
+}
+bool nativeHead(std::uintptr_t player,float (&out)[3]) {
+ std::uintptr_t node{};RE::NiPoint3 at{};
+ if(!read(player+kHmd,node) || node<0x10000 || node>0x00007fffffffffff || node%alignof(void*))return false;
+ if(!read(node+offsetof(RE::NiAVObject,world)+offsetof(RE::NiTransform,translate),at))return false;
+ if(!std::isfinite(at.x) || !std::isfinite(at.y) || !std::isfinite(at.z))return false;
+ out[0]=at.x;out[1]=at.y;out[2]=at.z;return true;
 }
 void publishMask(unsigned slot,const api::input::Capture& capture) {
  auto& s=state();for(unsigned hand=0;hand<2;++hand){s.masks[slot].buttons[hand]=capture.buttons[hand];s.masks[slot].chord[hand]=capture.chord[hand];s.masks[slot].stickAxes[hand]=capture.stickAxes[hand]&3u;}
@@ -174,13 +190,14 @@ void clearYieldDrain(State& s) noexcept {
 }
 void update() {
  auto& s=state();++s.frame.sequence;s.frame.seconds=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
- s.frame.ready=false;s.frame.hands[0]={};s.frame.hands[1]={};
+ s.frame.ready=false;s.frame.hands[0]={};s.frame.hands[1]={};s.headValid=false;
  unsigned stage=0;
  if(!s.session.load())stage=1;
  else if(blockedMenu())stage=2;
  else {
-  std::array<std::array<float,3>,2> aim;
-  {std::scoped_lock lock(s.mutex);aim=s.aim;}
+  std::array<std::array<float,3>,2> aim;bool consumerAim{};
+  {std::scoped_lock lock(s.mutex);aim=s.aim;consumerAim=s.consumerAim;}
+  const auto settings=settings::current();
   auto* system=vr::VRSystem();const auto player=reinterpret_cast<std::uintptr_t>(RE::PlayerCharacter::GetSingleton());
   std::uint8_t leftHanded{};
   if(!system || !installPolling())stage=3;
@@ -192,10 +209,16 @@ void update() {
     const auto device=system->GetTrackedDeviceIndexForControllerRole(side?vr::TrackedControllerRole_RightHand:vr::TrackedControllerRole_LeftHand);s.devices[side]=device;
     vr::VRControllerState_t raw{};
     selfRead=true;const bool valid=device!=vr::k_unTrackedDeviceIndexInvalid && system->GetControllerState(device,&raw,sizeof(raw));selfRead=false;
-    const unsigned poseStage=valid?nativeHand(player,primary?0x6f0:0x768,hand,aim[side]):4;
+    unsigned poseStage=4;
+    if(valid && consumerAim)poseStage=nativeHand(player,primary?kPrimaryWand:kSecondaryWand,hand,aim[side]);
+    else if(valid) {
+     const auto ray=input_policy::offsetRay(settings->pointer.rayPosition,settings->pointer.rayRotation,side==1);
+     poseStage=nativeHand(player,primary?kPrimaryUi:kSecondaryUi,hand,ray.aim,ray.origin);
+    }
     hand.valid=poseStage==0;hand.pressed=raw.ulButtonPressed;hand.stick[0]=raw.rAxis[0].x;hand.stick[1]=raw.rAxis[0].y;
     if(s.handStage[side]!=poseStage){s.handStage[side]=poseStage;log::info("UI native wand hand={} stage={} (0=ready, 1=node, 2=world read, 3=transform, 4=tracking)",side,poseStage);}
    }
+   s.headValid=nativeHead(player,s.head);
    s.frame.ready=s.frame.hands[0].valid || s.frame.hands[1].valid;
    if(!s.frame.ready)stage=5;
    else if(mods_config_menu::isOpen())stage=6;
@@ -245,7 +268,7 @@ bool RPSUI_CALL setPointerAim(const api::input::PointerAim* value) noexcept {
   if(!input_policy::validPointerAim(pitch,yaw))return false;
   aim[side]=input_policy::pointerAimDirection(pitch,yaw);
  }
- auto& s=state();std::scoped_lock lock(s.mutex);s.aim=aim;
+ auto& s=state();std::scoped_lock lock(s.mutex);s.aim=aim;s.consumerAim=true;
  log::info("UI pointer aim degrees: left pitch={} yaw={}, right pitch={} yaw={}",value->pitchDegrees[0],value->yawDegrees[0],value->pitchDegrees[1],value->yawDegrees[1]);
  return true;
 }
@@ -294,6 +317,10 @@ bool start() noexcept {
  }catch(...){log::error("Independent UI input installation failed");return false;}
 }
 bool installed() noexcept{return state().installed.load();}
+bool headPosition(float (&out)[3]) noexcept {
+ const auto& s=state();if(!s.headValid)return false;
+ out[0]=s.head[0];out[1]=s.head[1];out[2]=s.head[2];return true;
+}
 void sessionReady(bool ready) noexcept{
  auto& s=state();s.session=ready;if(ready)return;
  s.allowPollCapture=false;clearYieldDrain(s);std::scoped_lock lock(s.mutex);releaseKeyboardLocked(s);

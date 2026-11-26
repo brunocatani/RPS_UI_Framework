@@ -13,6 +13,8 @@
 
 #include "vrcf/VRControllersManager.h"
 
+#include <numbers>
+
 namespace rpsui
 {
     namespace
@@ -99,6 +101,108 @@ namespace rpsui
                 up[0] * front[1] - up[1] * front[0],
             };
             return dot3(crossUpFront, right);
+        }
+
+        // The pointer's look follows F4VR Common Framework's Pointer::draw, which Mods Config FO4 VR's
+        // menu uses: the other hand's ray at this part of the opacity, and the mark's segments.
+        constexpr float kOtherRayOpacity = 0.3f;
+        constexpr int kMarkSegments = 20;
+
+        using PointerVector = pointer_panel_intersection::Vector;
+
+        [[nodiscard]] PointerVector cross(PointerVector a, PointerVector b) noexcept
+        {
+            return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
+        }
+
+        [[nodiscard]] PointerVector scaled(PointerVector value, float scale) noexcept
+        {
+            return { value.x * scale, value.y * scale, value.z * scale };
+        }
+
+        [[nodiscard]] PointerVector added(PointerVector a, PointerVector b) noexcept
+        {
+            return { a.x + b.x, a.y + b.y, a.z + b.z };
+        }
+
+        [[nodiscard]] bool normalized(PointerVector value, PointerVector& out) noexcept
+        {
+            const float length = std::hypot(value.x, value.y, value.z);
+            if (!std::isfinite(length) || length < 1.0e-6f) return false;
+            out = scaled(value, 1.0f / length);
+            return true;
+        }
+
+        void addCorner(std::vector<world_draw::PointerVertex>& out, PointerVector at, const float (&color)[4])
+        {
+            out.push_back({ { at.x, at.y, at.z }, { color[0], color[1], color[2], color[3] } });
+        }
+
+        // a-b-c-d around, colors per corner, as two triangles.
+        void addQuad(std::vector<world_draw::PointerVertex>& out, PointerVector a, PointerVector b, PointerVector c,
+            PointerVector d, const float (&colorAB)[4], const float (&colorCD)[4])
+        {
+            addCorner(out, a, colorAB);
+            addCorner(out, b, colorAB);
+            addCorner(out, c, colorCD);
+            addCorner(out, a, colorAB);
+            addCorner(out, c, colorCD);
+            addCorner(out, d, colorCD);
+        }
+
+        // A ribbon turned to face the head, length long from the ray's start, fading in and out over the
+        // style's fade at its two ends, or over half of the ray when it is shorter than both.
+        void addRay(std::vector<world_draw::PointerVertex>& out, const settings::PointerStyle& style,
+            PointerVector head, PointerVector origin, PointerVector direction, float length, float opacity)
+        {
+            PointerVector across{};
+            if (!(length > 0.0f && style.rayWidth > 0.0f && style.rayColor[3] > 0.0f) ||
+                !normalized(cross(direction, pointer_panel_intersection::subtract(origin, head)), across)) {
+                return;
+            }
+            const auto half = scaled(across, style.rayWidth * 0.5f);
+            const float solid[4]{ style.rayColor[0], style.rayColor[1], style.rayColor[2], style.rayColor[3] * opacity };
+            const float clear[4]{ style.rayColor[0], style.rayColor[1], style.rayColor[2], 0.0f };
+            const auto piece = [&](float from, float to, const float (&fromColor)[4], const float (&toColor)[4]) {
+                const auto start = pointer_panel_intersection::addScaled(origin, direction, from);
+                const auto end = pointer_panel_intersection::addScaled(origin, direction, to);
+                addQuad(out, pointer_panel_intersection::subtract(start, half), added(start, half), added(end, half),
+                    pointer_panel_intersection::subtract(end, half), fromColor, toColor);
+            };
+            const float fade = std::clamp(style.rayFade, 0.0f, length * 0.5f);
+            if (fade > 0.0f) {
+                piece(0.0f, fade, clear, solid);
+                piece(length - fade, length, solid, clear);
+            }
+            if (length > fade * 2.0f) piece(fade, length - fade, solid, solid);
+        }
+
+        // A disc lying on the panel, with its border as a ring beside it, the style's size in the world.
+        void addMark(std::vector<world_draw::PointerVertex>& out, const settings::PointerStyle& style, PointerVector center,
+            PointerVector right, PointerVector down)
+        {
+            const float radius = style.markSize;
+            if (!(radius > 0.0f)) return;
+            const float inside = radius - std::clamp(style.markBorderWidth, 0.0f, radius);
+            std::array<PointerVector, kMarkSegments + 1> around{};
+            for (int index = 0; index <= kMarkSegments; ++index) {
+                const float angle = 2.0f * std::numbers::pi_v<float> * static_cast<float>(index % kMarkSegments) / kMarkSegments;
+                around[index] = added(scaled(right, std::cos(angle)), scaled(down, std::sin(angle)));
+            }
+            for (int index = 0; index < kMarkSegments; ++index) {
+                const auto& from = around[index];
+                const auto& to = around[index + 1];
+                if (inside > 0.0f && style.markColor[3] > 0.0f) {
+                    addCorner(out, center, style.markColor);
+                    addCorner(out, added(center, scaled(from, inside)), style.markColor);
+                    addCorner(out, added(center, scaled(to, inside)), style.markColor);
+                }
+                if (inside < radius && style.markBorderColor[3] > 0.0f) {
+                    addQuad(out, added(center, scaled(from, inside)), added(center, scaled(from, radius)),
+                        added(center, scaled(to, radius)), added(center, scaled(to, inside)), style.markBorderColor,
+                        style.markBorderColor);
+                }
+            }
         }
 
         [[nodiscard]] rpsui::api::framework::ResizeHandle sdkResizeHandle(
@@ -1063,6 +1167,13 @@ namespace rpsui
                 }
             }
 
+            pointerRays_[index] = {
+                .valid = sample.rayValid,
+                .origin = sample.ray.origin,
+                .direction = sample.ray.direction,
+                .hitDistance = sample.hitPanel ? sample.hitDistance : 0.0f,
+            };
+
             const auto* hitPanel = findPanelLocked(sample.hitPanel);
             sample.configNavigation = hitPanel && api::framework::hasPanelFlag(hitPanel->flags, api::framework::PanelFlag::ConfigNavigation);
             sample.gripPanel = sample.configNavigation ||
@@ -1493,6 +1604,54 @@ namespace rpsui
         }
     }
 
+    void FrameworkRuntime::publishPointerLocked() noexcept
+    {
+        try {
+            auto& vertices = pointerScratch_;
+            vertices.clear();
+            const auto settingsNow = settings::current();
+            const auto& style = settingsNow->pointer;
+            float headPosition[3]{};
+            const bool headKnown = input::headPosition(headPosition);
+            const PointerVector head{ headPosition[0], headPosition[1], headPosition[2] };
+            std::size_t markedHand = pointerRays_.size();
+            for (const auto index : openPanels_) {
+                const auto& panel = panels_[index];
+                const auto hand = panel.input.hand;
+                const std::size_t side = hand == api::framework::PhysicalHand::Left ? 0u :
+                    hand == api::framework::PhysicalHand::Right                      ? 1u :
+                                                                                       pointerRays_.size();
+                if (!panel.input.valid || side >= pointerRays_.size() || !pointerRays_[side].valid ||
+                    !(panel.layoutWidth > 0.0f) || !(panel.layoutHeight > 0.0f)) {
+                    continue;
+                }
+                const auto& pose = panel.pose;
+                const PointerVector right{ pose.right[0], pose.right[1], pose.right[2] };
+                const PointerVector up{ pose.up[0], pose.up[1], pose.up[2] };
+                const auto across = (panel.input.x / panel.layoutWidth - 0.5f) * pose.physicalWidth;
+                const auto above = (0.5f - panel.input.y / panel.layoutHeight) * pose.physicalHeight;
+                const auto center = added(added(PointerVector{ pose.center[0], pose.center[1], pose.center[2] },
+                    scaled(right, across)), scaled(up, above));
+                const auto& ray = pointerRays_[side];
+                const float distance = pointer_panel_intersection::dot(pointer_panel_intersection::subtract(center, ray.origin), ray.direction);
+                if (!pointer_panel_intersection::finite(center) || !(distance > 0.0f)) continue;
+                if (headKnown) addRay(vertices, style, head, ray.origin, ray.direction, (std::min)(distance, style.rayMaxLength), 1.0f);
+                addMark(vertices, style, center, right, scaled(up, -1.0f));
+                markedHand = side;
+                break;
+            }
+            for (std::size_t side = 0; headKnown && side < pointerRays_.size(); ++side) {
+                const auto& ray = pointerRays_[side];
+                if (side == markedHand || !ray.valid || !(ray.hitDistance > 0.0f)) continue;
+                addRay(vertices, style, head, ray.origin, ray.direction, (std::min)(ray.hitDistance, style.rayMaxLength), kOtherRayOpacity);
+            }
+            world_draw::store().setPointer(vertices, world_draw::currentFrame());
+        } catch (...) {
+            pointerScratch_.clear();
+            world_draw::store().setPointer({}, world_draw::currentFrame());
+        }
+    }
+
     void FrameworkRuntime::handleInputFrame(
         const api::input::Frame& snapshot) noexcept
     {
@@ -1514,9 +1673,12 @@ namespace rpsui
                     state.backPressDrain = false;
                 }
                 clearAllInputSuppressionLocked();
+                pointerRays_ = {};
+                publishPointerLocked();
                 return;
             }
             updatePointerLocked(snapshot);
+            publishPointerLocked();
         } catch (...) {
             static std::atomic_bool logged = false;
             if (!logged.exchange(true, std::memory_order_relaxed)) {
