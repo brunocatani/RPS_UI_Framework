@@ -52,6 +52,10 @@ A `Curved` panel is bent around a cylinder along its `up` axis, in front of the 
 
 It returns `FrameworkNotReady` while RPS UI has not read the headset. Register the panel `Curved` to match Mods Config's curve as well, and give it a `maximumPhysicalWidth` above the opening width so a larger `fScale` is not cut short.
 
+### Closing on a press beside the panel
+
+`getPointedPanel` (2.1) tells an Input callback which of your panels a hand's UI ray is on in this input frame, as RPS UI hit-tests it, with `Curved` and `CircularInput` panels included, or 0 when it is on none of yours: on nothing, on a passive panel or on another mod's panel. VR Mod Explorer, VR Advanced Console and RobCo PALM close their window when the trigger is pressed with the ray off it. A mod that does this should also capture the trigger with the Input interface while its window is open and until that press is released, so the press never reaches the game.
+
 ### Grip and haptics
 
 On a `ConfigNavigation` or `Movable` panel the grip belongs to the UI while the pointer is on the panel. A grip press released before the player's hold time (`GripMoveSeconds` in `RPS_UI.toml`) is Back, delivered on the release, so no part of the press reaches the game after Back closes the panel. On a `Movable` panel a grip held past the hold time carries the panel instead, and is not Back.

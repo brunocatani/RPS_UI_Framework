@@ -337,6 +337,12 @@ namespace rpsui::api::framework
         // Mods Config's fHeight and fTilt: so low and tilted, a panel's keyboard under it reaches
         // the floor. FrameworkNotReady while the headset is not read.
         Result(RPSUI_CALL* getOpeningPose)(std::uint64_t ownerToken, std::uint64_t panelHandle, PanelPose* outPose) noexcept {};
+        // 2.1. Game thread, from an Input callback: which of the caller's panels the hand's UI
+        // ray is on in this input frame, as RPS UI hit-tests it (curve and CircularInput
+        // included), or 0 when it is on none of them: on nothing, a passive panel or another
+        // mod's panel. A press with the ray off a mod's open panel can close it, as a press
+        // beside a menu does.
+        Result(RPSUI_CALL* getPointedPanel)(std::uint64_t ownerToken, PhysicalHand hand, std::uint64_t* outPanelHandle) noexcept {};
     };
 
     static_assert(std::is_standard_layout_v<ConsumerRegistration> && sizeof(ConsumerRegistration) == 168);
@@ -351,6 +357,6 @@ namespace rpsui::api::framework
     static_assert(std::is_standard_layout_v<PanelRegistration> && sizeof(PanelRegistration) == 280);
     static_assert(std::is_standard_layout_v<PanelPresentation> && sizeof(PanelPresentation) == 80);
     static_assert(std::is_standard_layout_v<PanelState> && sizeof(PanelState) == 88);
-    static_assert(std::is_standard_layout_v<Api> && sizeof(Api) == 80);
+    static_assert(std::is_standard_layout_v<Api> && sizeof(Api) == 88);
 }
 #pragma pack(pop)

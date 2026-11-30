@@ -144,6 +144,11 @@ namespace rpsui
             std::uint64_t ownerToken,
             std::uint64_t panelHandle,
             rpsui::api::framework::PanelState& outState) const noexcept;
+        // Game thread, after the input frame: the caller's panel the hand's ray is on, 0 for none.
+        [[nodiscard]] rpsui::api::Result getPointedPanel(
+            std::uint64_t ownerToken,
+            rpsui::api::framework::PhysicalHand hand,
+            std::uint64_t& outPanelHandle) const noexcept;
         // Game thread: Mods Config FO4 VR's opening place for the panel, from this tick's headset.
         [[nodiscard]] rpsui::api::Result getOpeningPose(
             std::uint64_t ownerToken,
@@ -352,6 +357,8 @@ namespace rpsui
             pointer_panel_intersection::Vector origin{};
             pointer_panel_intersection::Vector direction{};
             float hitDistance{ 0.0f };
+            // The panel that nearest hit is on, 0 for none.
+            std::uint64_t hitPanel{ 0 };
         };
         std::array<PointerRay, 2> pointerRays_{};
         std::vector<world_draw::PointerVertex> pointerScratch_;

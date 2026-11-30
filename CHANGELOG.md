@@ -9,7 +9,8 @@ wheel keeps working, and its Config opens nothing.
 
 - **For mod authors: Framework 2.1.** `getOpeningPose` gives a panel the place Mods
   Config FO4 VR opens its menu at, its distance and size, and the `Curved`
-  panel flag curves a panel as Mods Config's menu curves. Both follow Mods Config's
+  panel flag curves a panel as Mods Config's menu curves. `getPointedPanel` tells a mod
+  which of its panels each hand points at, so a press beside its window can close it. Both follow Mods Config's
   `[Panel]` settings. A mod built with the 2.1 header needs this RPS UI Framework; mods
   built with 2.0 keep working.
 

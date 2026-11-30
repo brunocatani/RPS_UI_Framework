@@ -135,6 +135,17 @@ namespace
         return rpsui::FrameworkRuntime::get().getOpeningPose(ownerToken, panelHandle, *outPose);
     }
 
+    Result RPSUI_CALL getPointedPanel(
+        std::uint64_t ownerToken,
+        framework::PhysicalHand hand,
+        std::uint64_t* outPanelHandle) noexcept
+    {
+        if (!outPanelHandle) {
+            return Result::InvalidArgument;
+        }
+        return rpsui::FrameworkRuntime::get().getPointedPanel(ownerToken, hand, *outPanelHandle);
+    }
+
     const framework::Api g_api{
         .isFrameworkReady = &isFrameworkReady,
         .registerConsumer = &registerConsumer,
@@ -146,6 +157,7 @@ namespace
         .getPanelState = &getPanelState,
         .pulseHaptic = &pulseHaptic,
         .getOpeningPose = &getOpeningPose,
+        .getPointedPanel = &getPointedPanel,
     };
 
     Result RPSUI_CALL registerCooperativePanel(std::uint64_t owner,

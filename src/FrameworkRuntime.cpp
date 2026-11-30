@@ -1110,6 +1110,32 @@ namespace rpsui
         }
     }
 
+    rpsui::api::Result FrameworkRuntime::getPointedPanel(
+        std::uint64_t ownerToken,
+        rpsui::api::framework::PhysicalHand hand,
+        std::uint64_t& outPanelHandle) const noexcept
+    {
+        try {
+            outPanelHandle = 0;
+            const std::size_t side = hand == api::framework::PhysicalHand::Left ? 0u :
+                hand == api::framework::PhysicalHand::Right                      ? 1u :
+                                                                                   pointerRays_.size();
+            if (side >= pointerRays_.size()) {
+                return rpsui::api::Result::InvalidArgument;
+            }
+            std::scoped_lock lock(mutex_);
+            if (!hasConsumerLocked(ownerToken)) {
+                return rpsui::api::Result::OwnerNotRegistered;
+            }
+            // Another mod's panel is reported as none: to the caller the ray is off its panels.
+            const auto* panel = findPanelLocked(pointerRays_[side].hitPanel);
+            outPanelHandle = panel && panel->ownerToken == ownerToken ? panel->panelHandle : 0;
+            return rpsui::api::Result::Ok;
+        } catch (...) {
+            return rpsui::api::Result::InternalError;
+        }
+    }
+
     bool FrameworkRuntime::requestInputSuppressionLocked(
         const api::input::Frame& snapshot, pointer_hand_selection::Hand hand) noexcept
     {
@@ -1218,6 +1244,7 @@ namespace rpsui
                 .origin = sample.ray.origin,
                 .direction = sample.ray.direction,
                 .hitDistance = sample.hitPanel ? sample.hitDistance : 0.0f,
+                .hitPanel = sample.hitPanel,
             };
 
             const auto* hitPanel = findPanelLocked(sample.hitPanel);
