@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.2
 
 Update RPS UI Framework, RobCo PALM and ROCK together: with RobCo PALM 2.0.1 or older the
 wheel keeps working, and its Config opens nothing.
