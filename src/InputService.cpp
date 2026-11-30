@@ -277,11 +277,8 @@ bool RPSUI_CALL setPointerAim(const api::input::PointerAim* value) noexcept {
  return true;
 }
 bool RPSUI_CALL capture(std::uint64_t token,const api::input::Capture* supplied) noexcept {
- if(!supplied || (supplied->size!=sizeof(*supplied) && supplied->size!=api::input::kCaptureSizeWithoutAxes) ||
-    supplied->version!=api::kRecordVersion)return false;
- // A request of the earlier size has no stickAxes; read only what the caller wrote.
- api::input::Capture copy{};std::memcpy(&copy,supplied,supplied->size);
- const auto* request=&copy;
+ if(!supplied || supplied->size!=sizeof(*supplied) || supplied->version!=api::kRecordVersion)return false;
+ const auto* request=supplied;
  if((request->stickAxes[0]|request->stickAxes[1])&~3u)return false;
  constexpr auto allowed=(1ull<<1)|(1ull<<2)|(1ull<<7)|(1ull<<32)|(1ull<<33);
  for(unsigned hand=0;hand<2;++hand)if((request->buttons[hand]|request->chord[hand])&~allowed)return false;

@@ -46,8 +46,7 @@ namespace rpsui::api::input
         std::uint64_t chord[2]{};
         // Thumbstick axes withheld from the game per hand, while the stick button (32) is
         // not captured: StickAxis bits. Withholding only Vertical keeps turning on the
-        // horizontal axis. Frame still reports the whole stick. A request of the record's
-        // earlier size, without this field, withholds no axis this way.
+        // horizontal axis. Frame still reports the whole stick.
         std::uint8_t stickAxes[2]{};
         std::uint8_t reservedBytes[6]{};
     };
@@ -58,7 +57,7 @@ namespace rpsui::api::input
         Vertical = 2,
     };
 
-    // The size of Capture before stickAxes; capture() accepts both sizes.
+    // Where stickAxes starts in Capture. capture() accepts only sizeof(Capture).
     inline constexpr std::uint32_t kCaptureSizeWithoutAxes = 40;
 
     struct PointerAim
