@@ -2,11 +2,20 @@
 
 ## Unreleased
 
-Update RPS UI Framework and RobCo PALM together: with RobCo PALM 2.0.2 or older the
+Update RPS UI Framework, RobCo PALM and ROCK together: with RobCo PALM 2.0.1 or older the
 wheel keeps working, and its Config opens nothing.
 
 ### Added
 
+- **RPS UI Framework's own page in Mods Config FO4 VR.** Theme, Sharpness, Haptic
+  Strength and the grip hold that moves a panel are set there. A change shows on the
+  panels as you make it; Save keeps it, and Discard or closing the menu puts the saved
+  values back. Theme lists the theme files in your `Themes` folder. `RPS_UI.toml`
+  still works as before, and without Mods Config FO4 VR nothing changes.
+- **For mod authors: NumberOverlay 2.1.** A `label` drawn with the numbers in their
+  face and color: beside the second row in the chamber column of the HUD styles,
+  after the number in `Plain`. ROCK's ammo counters use it for the caliber. Mods
+  built for 2.0 keep working.
 - **For mod authors: Framework 2.1.** `getOpeningPose` gives a panel the place Mods
   Config FO4 VR opens its menu at, its distance and size, and the `Curved`
   panel flag curves a panel as Mods Config's menu curves. `getPointedPanel` tells a mod
@@ -29,41 +38,17 @@ wheel keeps working, and its Config opens nothing.
 
 ### Removed
 
-- **RPS UI's menu.** Its settings were already in Mods Config FO4 VR. The Spawner is
-  now its own mod, **VR Mod Explorer**, and the Console is **VR Advanced Console**. Both
-  open from the Quick Launch section of Mods Config FO4 VR's front page, and the console
-  copies the shortcut buttons you wrote the first time.
+- **RPS UI's menu.** Each mod now has its own page in Mods Config FO4 VR, ROCK's with
+  its setup wizard. Update RPS UI Framework together with ROCK 1.0.4: 2.0.1 and older
+  still list ROCK pages that no longer work. The Spawner is now its own mod,
+  **VR Mod Explorer**, and the Console is **VR Advanced Console**. Both open from the
+  Quick Launch section of Mods Config FO4 VR's front page, and the console copies the
+  shortcut buttons you wrote the first time.
+- **The RPS UI Settings holotape and `RPS_UI_Framework.esp`.** Your mod manager removes
+  the plugin with this update; a save made with it reports it missing once, which is
+  safe to accept.
 - **For mod authors: the SettingsMenu interface.** A request for it is refused and logged
   with the mod's name. Put your settings on a page of Mods Config FO4 VR.
-
-## 2.0.2
-
-### Added
-
-- **RPS UI Framework's own page in Mods Config FO4 VR.** Theme, Sharpness, Haptic
-  Strength and the grip hold that moves a panel are set there. A change shows on the
-  panels as you make it; Save keeps it, and Discard or closing the menu puts the saved
-  values back. Theme lists the theme files in your `Themes` folder. `RPS_UI.toml`
-  still works as before, and without Mods Config FO4 VR nothing changes.
-- **For mod authors: NumberOverlay 2.1.** A `label` drawn with the numbers in their
-  face and color: beside the second row in the chamber column of the HUD styles,
-  after the number in `Plain`. ROCK's ammo counters use it for the caliber. Mods
-  built for 2.0 keep working.
-
-### Changed
-
-- **Every mod's settings moved out of RPS UI's menu.** Each mod now has its own page
-  in Mods Config FO4 VR, ROCK's with its setup wizard. Update RPS UI Framework
-  together with ROCK 1.0.4: 2.0.1 and older still list ROCK pages that no longer work.
-- **The menu RobCo PALM's Config opens** keeps the Spawner, the Console and PALM's
-  Wheel items and Wheel settings. It opens on PALM's wheel pages and after that on
-  the tab you left it on. Its header now reads Config.
-
-### Removed
-
-- **The RPS UI Settings holotape and `RPS_UI_Framework.esp`.** The menu opens from
-  RobCo PALM's Config. Your mod manager removes the plugin with this update; a save
-  made with it reports it missing once, which is safe to accept.
 
 ## 2.0.1
 
