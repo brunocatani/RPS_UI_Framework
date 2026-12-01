@@ -54,6 +54,7 @@ for setup and integration guides.
 
 ## Credits
 
+- **[L.H. Adonis](https://www.patreon.com/theartofdev)** for [Mods Config FO4 VR](https://www.nexusmods.com/fallout4/mods/110945), where the settings of every RPS mod now live, and for his continued help.
 - [CommonLibF4VR](https://github.com/ArthurHub/CommonLibF4VR) and its contributors.
 - [Arthur](https://github.com/ArthurHub) for [F4VR-CommonFramework](https://github.com/ArthurHub/F4VR-CommonFramework).
 
